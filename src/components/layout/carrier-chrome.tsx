@@ -54,6 +54,18 @@ const NAV = [
     roles: ["CARRIER_COMPANY_ADMIN", "SUPER_ADMIN"],
   },
   {
+    href: "/c/route",
+    label: "My Route",
+    icon: MapPinned,
+    roles: ["CARRIER_DRIVER", "CARRIER_INDIVIDUAL"],
+  },
+  {
+    href: "/c/gps-setup",
+    label: "GPS Setup",
+    icon: MapPinned,
+    roles: ["CARRIER_DRIVER"],
+  },
+  {
     href: "/c/earnings",
     label: "Earnings & Escrow",
     icon: Wallet,

@@ -16,13 +16,46 @@ export function appOrigin() {
 }
 
 /** OsmAnd / Traccar Client URL (device id = ingest token). */
-export function traccarIngestUrl(token: string) {
+export function traccarIngestUrl(_token?: string) {
   return `${appOrigin()}/api/location/ingest`;
 }
 
 /** GPS Logger “custom URL” template (token fixed in query). */
 export function gpsLoggerUrlTemplate(token: string) {
   return `${appOrigin()}/api/location/ingest?token=${encodeURIComponent(token)}&lat=%LAT&lon=%LON&timestamp=%TIME&speed=%SPD&bearing=%DIR&altitude=%ALT&accuracy=%ACC&batt=%BATT`;
+}
+
+/** Deep link that auto-fills Server URL + Device id in Traccar Client (iOS / modern). */
+export function traccarConfigDeepLink(token: string, intervalSec = 30) {
+  const url = encodeURIComponent(traccarIngestUrl(token));
+  const id = encodeURIComponent(token);
+  return `org.traccar.client://config?url=${url}&id=${id}&interval=${intervalSec}`;
+}
+
+/** Android intent URL — opens Traccar Client with prefilled config. */
+export function traccarConfigAndroidIntent(token: string, intervalSec = 30) {
+  const url = encodeURIComponent(traccarIngestUrl(token));
+  const id = encodeURIComponent(token);
+  return `intent://config?url=${url}&id=${id}&interval=${intervalSec}#Intent;scheme=org.traccar.client;package=org.traccar.client;S.browser_fallback_url=${encodeURIComponent("https://www.traccar.org/client/")};end`;
+}
+
+/** QR image URL for the deep link (no extra npm dependency). */
+export function traccarConfigQrUrl(token: string) {
+  const data = encodeURIComponent(traccarConfigDeepLink(token));
+  return `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${data}`;
+}
+
+export function buildTraccarSetupBundle(token: string) {
+  return {
+    token,
+    deviceIdentifier: token,
+    serverUrl: traccarIngestUrl(token),
+    gpsLoggerUrl: gpsLoggerUrlTemplate(token),
+    deepLink: traccarConfigDeepLink(token),
+    androidIntent: traccarConfigAndroidIntent(token),
+    qrUrl: traccarConfigQrUrl(token),
+    storeUrl: "https://www.traccar.org/client/",
+  };
 }
 
 export function hashTokenHint(token: string) {

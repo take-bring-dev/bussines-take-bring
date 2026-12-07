@@ -52,6 +52,11 @@ export async function POST(request: Request) {
         })
       ) {
         redirectTo = "/activation";
+      } else if (user.role === "CARRIER_DRIVER") {
+        const { driverNeedsGpsGate } = await import("@/lib/driver-gps");
+        if (await driverNeedsGpsGate({ id: user.id, role: user.role })) {
+          redirectTo = "/c/gps-setup";
+        }
       }
     }
 

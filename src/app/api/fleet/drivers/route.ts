@@ -4,6 +4,10 @@ import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/auth/password";
 import { requireRoles } from "@/lib/auth/session";
 import { generateTempPassword, getCompanyForAdmin } from "@/lib/fleet";
+import {
+  buildTraccarSetupBundle,
+  generateIngestToken,
+} from "@/lib/location-ingest";
 import { notifyUser } from "@/lib/notify";
 
 export async function GET() {
@@ -119,6 +123,7 @@ export async function POST(request: Request) {
       });
     }
 
+    const ingestToken = generateIngestToken();
     const driver = await tx.driver.create({
       data: {
         companyId: company.id,
@@ -130,26 +135,33 @@ export async function POST(request: Request) {
         vehicleId,
         status: "ACTIVE" as DriverStatus,
         trackingEnabled: body.trackingEnabled !== false,
+        ingestToken,
+        ingestTokenAt: new Date(),
       },
       include: { vehicle: true },
     });
 
-    return { user, driver };
+    return { user, driver, ingestToken };
   });
 
   await notifyUser({
     userId: result.user.id,
     type: "driver.invited",
     title: "You were added as a driver",
-    body: `${company.companyName} added you to their fleet. Sign in with your email.`,
-    href: "/c",
+    body: `${company.companyName} added you to their fleet. Sign in and set up GPS tracking.`,
+    href: "/c/gps-setup",
   });
 
+  const { ingestToken: _secret, ...driverPublic } = result.driver;
   return NextResponse.json(
     {
       ok: true,
-      driver: result.driver,
+      driver: {
+        ...driverPublic,
+        hasIngestToken: true,
+      },
       temporaryPassword: tempPassword,
+      gps: buildTraccarSetupBundle(result.ingestToken),
     },
     { status: 201 },
   );

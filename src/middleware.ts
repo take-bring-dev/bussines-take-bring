@@ -34,7 +34,13 @@ export async function middleware(request: NextRequest) {
   );
   if (!needsAuth) return NextResponse.next();
 
-  if (await hasValidToken(request)) return NextResponse.next();
+  if (await hasValidToken(request)) {
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set("x-pathname", pathname);
+    return NextResponse.next({
+      request: { headers: requestHeaders },
+    });
+  }
 
   const login = new URL("/login", request.url);
   login.searchParams.set("next", pathname);

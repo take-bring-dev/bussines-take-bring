@@ -1,9 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, Link2, RefreshCw } from "lucide-react";
+import { Link2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import {
+  TraccarSetupPanel,
+  type TraccarSetupCreds,
+} from "@/components/location/traccar-setup-panel";
 
 export function DriverGpsSetup({
   driverId,
@@ -14,11 +18,7 @@ export function DriverGpsSetup({
 }) {
   const { push } = useToast();
   const [loading, setLoading] = useState(false);
-  const [creds, setCreds] = useState<{
-    serverUrl: string;
-    token: string;
-    gpsLoggerUrl: string;
-  } | null>(null);
+  const [creds, setCreds] = useState<TraccarSetupCreds | null>(null);
 
   async function rotate() {
     setLoading(true);
@@ -34,20 +34,16 @@ export function DriverGpsSetup({
       setCreds({
         serverUrl: data.serverUrl,
         token: data.token,
+        deviceIdentifier: data.deviceIdentifier || data.token,
         gpsLoggerUrl: data.gpsLoggerUrl,
+        deepLink: data.deepLink,
+        androidIntent: data.androidIntent,
+        qrUrl: data.qrUrl,
+        storeUrl: data.storeUrl || "https://www.traccar.org/client/",
       });
-      push("GPS link ready — configure Traccar Client", "success");
+      push("GPS link ready — tap Open Traccar on the driver’s phone", "success");
     } finally {
       setLoading(false);
-    }
-  }
-
-  async function copy(text: string, label: string) {
-    try {
-      await navigator.clipboard.writeText(text);
-      push(`${label} copied`, "success");
-    } catch {
-      push("Copy failed", "error");
     }
   }
 
@@ -56,8 +52,8 @@ export function DriverGpsSetup({
       <div>
         <p className="text-xs font-bold">GPS device link (Traccar)</p>
         <p className="mt-0.5 text-[11px] text-muted-foreground">
-          Reliable tracking when TBD is closed. {driverName} installs Traccar
-          Client once and pastes the server URL + device id below.
+          Tracking when TBD is closed. A token is created with the driver;
+          rotate below to show one-tap autofill for {driverName}.
         </p>
       </div>
 
@@ -69,78 +65,17 @@ export function DriverGpsSetup({
         onClick={() => void rotate()}
       >
         <RefreshCw className="size-3.5" />
-        {loading ? "Creating…" : creds ? "Rotate GPS link" : "Create GPS link"}
+        {loading ? "Creating…" : creds ? "Rotate GPS link" : "Show / rotate GPS link"}
       </Button>
 
       {creds ? (
-        <div className="space-y-2 text-[11px]">
-          <Field
-            label="Server URL"
-            value={creds.serverUrl}
-            onCopy={() => void copy(creds.serverUrl, "Server URL")}
-          />
-          <Field
-            label="Device identifier"
-            value={creds.token}
-            onCopy={() => void copy(creds.token, "Device id")}
-          />
-          <Field
-            label="GPS Logger URL (Android)"
-            value={creds.gpsLoggerUrl}
-            onCopy={() => void copy(creds.gpsLoggerUrl, "Logger URL")}
-          />
-          <ol className="list-decimal space-y-1 pl-4 text-muted-foreground">
-            <li>
-              Install{" "}
-              <a
-                className="font-semibold text-brand-hover underline"
-                href="https://www.traccar.org/client/"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Traccar Client
-              </a>
-            </li>
-            <li>Paste Server URL + Device identifier</li>
-            <li>Allow location Always · unrestricted battery</li>
-            <li>Start service — keep Traccar running on trip</li>
-          </ol>
-        </div>
+        <TraccarSetupPanel creds={creds} />
       ) : (
         <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
           <Link2 className="size-3.5" />
-          Create a link to reveal credentials (shown once per rotate).
+          Reveal credentials once per rotate (driver also sees them after login).
         </p>
       )}
-    </div>
-  );
-}
-
-function Field({
-  label,
-  value,
-  onCopy,
-}: {
-  label: string;
-  value: string;
-  onCopy: () => void;
-}) {
-  return (
-    <div className="rounded-md border border-border bg-card p-2">
-      <div className="mb-1 flex items-center justify-between gap-2">
-        <span className="font-semibold text-foreground">{label}</span>
-        <button
-          type="button"
-          onClick={onCopy}
-          className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
-        >
-          <Copy className="size-3" />
-          Copy
-        </button>
-      </div>
-      <p className="break-all font-mono text-[10px] leading-relaxed text-muted-foreground">
-        {value}
-      </p>
     </div>
   );
 }

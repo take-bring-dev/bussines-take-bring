@@ -12,6 +12,10 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { useToast } from "@/components/ui/toast";
 import { DriverGpsSetup } from "@/components/location/driver-gps-setup";
 import { FleetLiveMap } from "@/components/location/fleet-live-map";
+import {
+  TraccarSetupPanel,
+  type TraccarSetupCreds,
+} from "@/components/location/traccar-setup-panel";
 import { formatMoney, formatStatus } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -102,6 +106,7 @@ export function FleetManager({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tempPassword, setTempPassword] = useState<string | null>(null);
+  const [createdGps, setCreatedGps] = useState<TraccarSetupCreds | null>(null);
   const [search, setSearch] = useState("");
   const [vehicleFilter, setVehicleFilter] = useState<VehicleFilter>("all");
   const [driverSort, setDriverSort] = useState<DriverSort>("status");
@@ -241,6 +246,7 @@ export function FleetManager({
   async function createDriver() {
     setError(null);
     setTempPassword(null);
+    setCreatedGps(null);
     setLoading(true);
     try {
       const res = await fetch("/api/fleet/drivers", {
@@ -257,6 +263,18 @@ export function FleetManager({
         return;
       }
       setTempPassword(data.temporaryPassword || null);
+      if (data.gps) {
+        setCreatedGps({
+          serverUrl: data.gps.serverUrl,
+          token: data.gps.token,
+          deviceIdentifier: data.gps.deviceIdentifier,
+          gpsLoggerUrl: data.gps.gpsLoggerUrl,
+          deepLink: data.gps.deepLink,
+          androidIntent: data.gps.androidIntent,
+          qrUrl: data.gps.qrUrl,
+          storeUrl: data.gps.storeUrl,
+        });
+      }
       setDForm({
         fullName: "",
         email: "",
@@ -264,7 +282,7 @@ export function FleetManager({
         licenceClass: "",
         vehicleId: "",
       });
-      push("Driver created — share the temp password", "success");
+      push("Driver created — GPS token ready + temp password", "success");
       await refreshLists();
     } finally {
       setLoading(false);
@@ -726,25 +744,37 @@ export function FleetManager({
         onClose={() => {
           setDriverOpen(false);
           setTempPassword(null);
+          setCreatedGps(null);
           setError(null);
         }}
         title="Add driver"
-        description="Creates a CARRIER_DRIVER login and optional truck assignment"
+        description="Creates login + GPS token. Driver must enable Traccar / in-app GPS before jobs."
       >
         <div className="space-y-3">
           {tempPassword ? (
-            <div className="rounded-lg border border-primary/30 bg-surface-low p-3 text-sm">
-              <p className="font-semibold">Temporary password</p>
-              <p className="mt-1 font-mono text-base">{tempPassword}</p>
-              <p className="mt-2 text-xs text-muted-foreground">
-                Share once. Driver signs in at /login with their email.
-              </p>
+            <div className="space-y-3">
+              <div className="rounded-lg border border-primary/30 bg-surface-low p-3 text-sm">
+                <p className="font-semibold">Temporary password</p>
+                <p className="mt-1 font-mono text-base">{tempPassword}</p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Share once. Driver signs in at /login → GPS setup before jobs.
+                </p>
+              </div>
+              {createdGps ? (
+                <div className="rounded-lg border border-border bg-card p-3">
+                  <p className="mb-2 text-xs font-bold">
+                    GPS / Traccar (created with driver)
+                  </p>
+                  <TraccarSetupPanel creds={createdGps} />
+                </div>
+              ) : null}
               <Button
-                className="mt-3"
+                className="w-full"
                 variant="outline"
                 onClick={() => {
                   setDriverOpen(false);
                   setTempPassword(null);
+                  setCreatedGps(null);
                 }}
               >
                 Done

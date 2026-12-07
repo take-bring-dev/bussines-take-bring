@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { CarrierChrome } from "@/components/layout/carrier-chrome";
 import { LocationTracker } from "@/components/location/location-tracker";
@@ -27,6 +28,15 @@ export default async function CarrierLayout({
     if (await userNeedsKycGate(user)) redirect("/activation");
   }
 
+  const hdrs = await headers();
+  const pathname = hdrs.get("x-pathname") || "";
+  const onGpsSetup = pathname === "/c/gps-setup" || pathname.startsWith("/c/gps-setup/");
+
+  if (user.role === "CARRIER_DRIVER" && !onGpsSetup) {
+    const { driverNeedsGpsGate } = await import("@/lib/driver-gps");
+    if (await driverNeedsGpsGate(user)) redirect("/c/gps-setup");
+  }
+
   const [company, individual, driver, unreadCount, activeTrip] =
     await Promise.all([
       prisma.carrierCompanyProfile.findUnique({
@@ -39,7 +49,6 @@ export default async function CarrierLayout({
       prisma.notification.count({
         where: { userId: user.id, readAt: null },
       }),
-      // Enable PWA GPS assist while on an active assigned/transit job
       prisma.loadApplication.findFirst({
         where: {
           status: "ACCEPTED",
@@ -63,9 +72,11 @@ export default async function CarrierLayout({
     user.email.split("@")[0] ||
     "Carrier";
 
+  // Drivers: always push GPS while TBD is open (Traccar covers closed app).
+  // Individuals: while on an active trip.
   const trackWhileOpen =
-    Boolean(activeTrip) &&
-    (user.role === "CARRIER_DRIVER" || user.role === "CARRIER_INDIVIDUAL");
+    user.role === "CARRIER_DRIVER" ||
+    (Boolean(activeTrip) && user.role === "CARRIER_INDIVIDUAL");
 
   return (
     <CarrierChrome

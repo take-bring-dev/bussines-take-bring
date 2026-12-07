@@ -3,8 +3,8 @@ import { prisma } from "@/lib/db";
 import { requireRoles } from "@/lib/auth/session";
 import { getCompanyForAdmin } from "@/lib/fleet";
 import {
+  buildTraccarSetupBundle,
   generateIngestToken,
-  gpsLoggerUrlTemplate,
   hashTokenHint,
   traccarIngestUrl,
 } from "@/lib/location-ingest";
@@ -84,20 +84,18 @@ export async function POST(
     },
   });
 
+  const gps = buildTraccarSetupBundle(token);
   return NextResponse.json({
     ok: true,
-    token,
     tokenHint: hashTokenHint(token),
-    serverUrl: traccarIngestUrl(token),
-    deviceIdentifier: token,
-    gpsLoggerUrl: gpsLoggerUrlTemplate(token),
+    ...gps,
     instructions: {
       traccar: [
-        "Install Traccar Client on the driver’s phone",
-        `Server URL: ${traccarIngestUrl(token)}`,
+        "Install Traccar Client (or tap Open Traccar — autofill)",
+        `Server URL: ${gps.serverUrl}`,
         `Device identifier: ${token}`,
-        "Enable location Always / unrestricted battery",
-        "Start the service — pings keep working when TBD is closed",
+        "Allow location Always · unrestricted battery",
+        "Start the service — keeps tracking when TBD is closed",
       ],
     },
   });

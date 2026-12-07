@@ -7,7 +7,6 @@ import {
   Bookmark,
   CheckCircle2,
   Gavel,
-  MapPin,
   Package,
   Rocket,
   Route,
@@ -17,6 +16,10 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import {
+  LocationSearchMap,
+  type SelectedPlace,
+} from "@/components/loads/location-search-map";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 
@@ -50,27 +53,6 @@ function dayAfterISO() {
   return d.toISOString().slice(0, 10);
 }
 
-function parsePlace(raw: string) {
-  const trimmed = raw.trim();
-  // e.g. "DE-20457 Hamburg, Altenwerder Port" or "Hamburg"
-  const m = trimmed.match(/^([A-Z]{2})-?(\d[\d\s-]*)?\s*([^,]+)?(?:,\s*(.+))?$/i);
-  if (m) {
-    return {
-      country: (m[1] || "DE").toUpperCase(),
-      zip: (m[2] || "00000").replace(/\s+/g, "").slice(0, 12) || "00000",
-      city: (m[3] || trimmed).trim() || "TBD",
-      street: (m[4] || m[3] || trimmed).trim(),
-    };
-  }
-  const parts = trimmed.split(",").map((p) => p.trim());
-  return {
-    country: "DE",
-    zip: "00000",
-    city: parts[0] || "TBD",
-    street: parts[1] || parts[0] || "TBD",
-  };
-}
-
 function combineDateTime(date: string, time: string) {
   return new Date(`${date}T${time || "09:00"}:00`).toISOString();
 }
@@ -88,8 +70,8 @@ export function NewLoadForm() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<"draft" | "publish" | null>(null);
 
-  const [originQuery, setOriginQuery] = useState("DE-20457 Hamburg");
-  const [destQuery, setDestQuery] = useState("NL-3089 Rotterdam");
+  const [originPlace, setOriginPlace] = useState<SelectedPlace | null>(null);
+  const [destPlace, setDestPlace] = useState<SelectedPlace | null>(null);
   const [originFacility, setOriginFacility] = useState("");
   const [destFacility, setDestFacility] = useState("");
   const [pickupDate, setPickupDate] = useState(tomorrowISO);
@@ -108,16 +90,52 @@ export function NewLoadForm() {
   const [loadingHelp, setLoadingHelp] = useState(false);
   const [tailLift, setTailLift] = useState(false);
 
-  const originPreview = useMemo(() => parsePlace(originQuery), [originQuery]);
-  const destPreview = useMemo(() => parsePlace(destQuery), [destQuery]);
+  const originPreview = useMemo(
+    () =>
+      originPlace
+        ? {
+            country: originPlace.country,
+            zip: originPlace.zip,
+            city: originPlace.city,
+            street: originPlace.street,
+          }
+        : { country: "—", zip: "", city: "Select pickup", street: "" },
+    [originPlace],
+  );
+  const destPreview = useMemo(
+    () =>
+      destPlace
+        ? {
+            country: destPlace.country,
+            zip: destPlace.zip,
+            city: destPlace.city,
+            street: destPlace.street,
+          }
+        : { country: "—", zip: "", city: "Select delivery", street: "" },
+    [destPlace],
+  );
   const perKm = weightKg > 0 && targetRate > 0 ? targetRate / 492 : 0;
 
   async function submit(publish: boolean) {
     setError(null);
+    if (!originPlace || !destPlace) {
+      setError("Select pickup and delivery locations on the map.");
+      return;
+    }
     setLoading(publish ? "publish" : "draft");
 
-    const origin = parsePlace(originQuery);
-    const dest = parsePlace(destQuery);
+    const origin = {
+      country: originPlace.country,
+      zip: originPlace.zip,
+      city: originPlace.city,
+      street: originPlace.street,
+    };
+    const dest = {
+      country: destPlace.country,
+      zip: destPlace.zip,
+      city: destPlace.city,
+      street: destPlace.street,
+    };
     const vehicle =
       BODY_TYPES.find((b) => b.value === bodyType)?.vehicle ||
       (weightKg >= 20000 ? "40t" : weightKg >= 7500 ? "7.5t" : "van");
@@ -138,6 +156,8 @@ export function NewLoadForm() {
       pickupCountry: origin.country,
       pickupStreet: origin.street,
       pickupCompany: originFacility.trim() || null,
+      pickupLat: originPlace.lat,
+      pickupLng: originPlace.lng,
       pickupWindowStart: combineDateTime(pickupDate, pickupTime),
       pickupWindowEnd: combineDateTime(pickupDate, pickupTime),
       deliveryCity: dest.city,
@@ -145,6 +165,8 @@ export function NewLoadForm() {
       deliveryCountry: dest.country,
       deliveryStreet: dest.street,
       deliveryCompany: destFacility.trim() || null,
+      deliveryLat: destPlace.lat,
+      deliveryLng: destPlace.lng,
       deliveryWindowStart: combineDateTime(deliveryDate, deliveryTime),
       deliveryWindowEnd: combineDateTime(deliveryDate, deliveryTime),
       cargoDescription: commodity.trim() || "General cargo",
@@ -286,21 +308,13 @@ export function NewLoadForm() {
                     {originPreview.country}
                   </span>
                 </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-medium text-muted-foreground">
-                    City / Postal Code
-                  </label>
-                  <div className="relative flex items-center">
-                    <MapPin className="absolute left-3 size-[18px] text-muted-foreground" />
-                    <input
-                      required
-                      value={originQuery}
-                      onChange={(e) => setOriginQuery(e.target.value)}
-                      className="h-10 w-full rounded-lg bg-card pr-3 pl-9 text-sm shadow-sm outline-none focus:ring-2 focus:ring-primary"
-                      placeholder="DE-20457 Hamburg"
-                    />
-                  </div>
-                </div>
+                <LocationSearchMap
+                  label="Search pickup on map"
+                  value={originPlace}
+                  onChange={setOriginPlace}
+                  accent="pickup"
+                  placeholder="Search street, city, postal code…"
+                />
                 <div className="flex flex-col gap-1">
                   <label className="text-[11px] text-muted-foreground">
                     Facility / Terminal / Hub Name
@@ -354,21 +368,13 @@ export function NewLoadForm() {
                     {destPreview.country}
                   </span>
                 </div>
-                <div className="flex flex-col gap-1">
-                  <label className="text-[11px] font-medium text-muted-foreground">
-                    City / Postal Code
-                  </label>
-                  <div className="relative flex items-center">
-                    <MapPin className="absolute left-3 size-[18px] text-muted-foreground" />
-                    <input
-                      required
-                      value={destQuery}
-                      onChange={(e) => setDestQuery(e.target.value)}
-                      className="h-10 w-full rounded-lg bg-card pr-3 pl-9 text-sm shadow-sm outline-none focus:ring-2 focus:ring-primary"
-                      placeholder="NL-3089 Rotterdam"
-                    />
-                  </div>
-                </div>
+                <LocationSearchMap
+                  label="Search delivery on map"
+                  value={destPlace}
+                  onChange={setDestPlace}
+                  accent="delivery"
+                  placeholder="Search street, city, postal code…"
+                />
                 <div className="flex flex-col gap-1">
                   <label className="text-[11px] text-muted-foreground">
                     Consignee Facility Name

@@ -158,6 +158,14 @@ export async function POST(request: Request) {
             pickupZip: body.pickupZip?.trim() || "00000",
             pickupCity: body.pickupCity?.trim() || "TBD",
             pickupCountry: body.pickupCountry?.trim() || "DE",
+            pickupLat:
+              body.pickupLat != null && Number.isFinite(Number(body.pickupLat))
+                ? Number(body.pickupLat)
+                : null,
+            pickupLng:
+              body.pickupLng != null && Number.isFinite(Number(body.pickupLng))
+                ? Number(body.pickupLng)
+                : null,
             pickupContactName: body.pickupContactName?.trim() || auth.user.name,
             pickupContactPhone: body.pickupContactPhone?.trim() || "n/a",
             pickupWindowStart: pickupStart,
@@ -168,6 +176,16 @@ export async function POST(request: Request) {
             deliveryZip: body.deliveryZip?.trim() || "00000",
             deliveryCity: body.deliveryCity?.trim() || "TBD",
             deliveryCountry: body.deliveryCountry?.trim() || "DE",
+            deliveryLat:
+              body.deliveryLat != null &&
+              Number.isFinite(Number(body.deliveryLat))
+                ? Number(body.deliveryLat)
+                : null,
+            deliveryLng:
+              body.deliveryLng != null &&
+              Number.isFinite(Number(body.deliveryLng))
+                ? Number(body.deliveryLng)
+                : null,
             deliveryContactName: body.deliveryContactName?.trim() || "Receiver",
             deliveryContactPhone: body.deliveryContactPhone?.trim() || "n/a",
             deliveryWindowStart: deliveryStart,
