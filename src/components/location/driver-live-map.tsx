@@ -3,6 +3,10 @@
 import { useMemo } from "react";
 import { LiveMap } from "@/components/location/live-map";
 import { useLivePoll } from "@/hooks/use-live-poll";
+import {
+  trackingTooltipLines,
+  type ActiveLoadInfo,
+} from "@/lib/location-tracking-shared";
 
 type LocResponse = {
   latest: {
@@ -12,6 +16,16 @@ type LocResponse = {
     source: string;
   } | null;
   points?: Array<{ lat: number; lng: number }>;
+  tracker?: {
+    fullName: string | null;
+    companyName: string | null;
+    phone: string | null;
+    vehicleLabel: string | null;
+    vehiclePlate: string | null;
+    vehicleClass: string | null;
+    emoji: string;
+    activeLoad: ActiveLoadInfo | null;
+  };
 };
 
 export function DriverLiveMap({
@@ -33,22 +47,32 @@ export function DriverLiveMap({
 
   const { data } = useLivePoll<LocResponse>(url, { intervalMs: 8000 });
 
-  const markers = useMemo(
-    () =>
-      data?.latest
-        ? [
-            {
-              id: userId,
-              lat: data.latest.lat,
-              lng: data.latest.lng,
-              label: label || "Driver",
-              sublabel: data.latest.source,
-              recordedAt: data.latest.recordedAt,
-            },
-          ]
-        : [],
-    [data, userId, label],
-  );
+  const markers = useMemo(() => {
+    if (!data?.latest) return [];
+    const t = data.tracker;
+    const fullName = label || t?.fullName || "Driver";
+    return [
+      {
+        id: userId,
+        lat: data.latest.lat,
+        lng: data.latest.lng,
+        label: fullName,
+        emoji: t?.emoji || "🚚",
+        recordedAt: data.latest.recordedAt,
+        detailLines: trackingTooltipLines({
+          fullName,
+          companyName: t?.companyName,
+          vehicleLabel: t?.vehicleLabel,
+          vehiclePlate: t?.vehiclePlate,
+          vehicleClass: t?.vehicleClass,
+          phone: t?.phone,
+          source: data.latest.source,
+          recordedAt: data.latest.recordedAt,
+          activeLoad: t?.activeLoad,
+        }),
+      },
+    ];
+  }, [data, userId, label]);
 
   const trail = data?.points || [];
 

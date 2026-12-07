@@ -6,6 +6,7 @@ import {
   Bell,
   LayoutDashboard,
   LogOut,
+  MapPinned,
   Menu,
   Package,
   Settings,
@@ -45,6 +46,12 @@ const NAV = [
     label: "Fleet & Drivers",
     icon: Truck,
     roles: ["CARRIER_COMPANY_ADMIN", "CARRIER_INDIVIDUAL", "SUPER_ADMIN"],
+  },
+  {
+    href: "/c/tracking",
+    label: "Live Tracking",
+    icon: MapPinned,
+    roles: ["CARRIER_COMPANY_ADMIN", "SUPER_ADMIN"],
   },
   {
     href: "/c/earnings",

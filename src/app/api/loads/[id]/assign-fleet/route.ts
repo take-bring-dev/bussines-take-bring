@@ -14,6 +14,12 @@ export async function POST(
     return NextResponse.json({ error: "Unauthorized" }, { status: auth.status });
   }
 
+  const { assertKycApproved } = await import("@/lib/kyc");
+  const kyc = await assertKycApproved(auth.user);
+  if (!kyc.ok) {
+    return NextResponse.json({ error: kyc.error }, { status: kyc.status });
+  }
+
   const company = await getCompanyForAdmin(auth.user.id);
   if (!company) {
     return NextResponse.json({ error: "Company profile required." }, { status: 400 });

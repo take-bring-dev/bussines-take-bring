@@ -22,6 +22,11 @@ export default async function CarrierLayout({
     redirect("/login");
   }
 
+  if (user.role !== "SUPER_ADMIN") {
+    const { userNeedsKycGate } = await import("@/lib/kyc");
+    if (await userNeedsKycGate(user)) redirect("/activation");
+  }
+
   const [company, individual, driver, unreadCount, activeTrip] =
     await Promise.all([
       prisma.carrierCompanyProfile.findUnique({

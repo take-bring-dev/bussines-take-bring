@@ -1,20 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import {
-  ArrowRight,
-  CheckCircle2,
-  Circle,
-  Headset,
-  Lock,
-  Phone,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowRight, Headset, Lock, Phone, ShieldCheck } from "lucide-react";
+import { AuthSignupShell } from "@/components/auth/auth-signup-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { brand } from "@/config/brand";
 import { cn } from "@/lib/utils";
 
 /** Loose EU VAT shape: 2-letter country + 2–12 alphanumerics (spaces ignored). */
@@ -88,132 +79,12 @@ export function ShipperRegisterForm() {
   const hasVatError = Boolean(vatError);
 
   return (
-    <div className="flex min-h-svh flex-col bg-surface text-foreground antialiased">
-      <header className="fixed top-0 z-50 w-full border-b border-outline/40 bg-surface/80 shadow-[0_1px_8px_rgba(0,0,0,0.04)] backdrop-blur-xl">
-        <div className="mx-auto flex h-16 w-full max-w-[1400px] items-center justify-between px-4 lg:px-8">
-          <Link
-            href="/register"
-            className="text-xs text-muted-foreground transition-colors hover:text-foreground"
-          >
-            ← Back to role selection
-          </Link>
-          <div className="flex items-center gap-2">
-            <Link href="/" className="flex items-center gap-1.5">
-              <span className="flex size-7 items-center justify-center rounded bg-brand-dark text-sm font-bold text-white">
-                T
-              </span>
-              <span className="hidden text-base font-semibold tracking-tight sm:inline">
-                Take &amp; Bring Business
-              </span>
-            </Link>
-            <span className="rounded border border-outline bg-surface-container px-1.5 py-0.5 text-[11px] text-muted-foreground">
-              Shipper Onboarding
-            </span>
-          </div>
-          <nav className="flex items-center gap-4 text-xs text-muted-foreground">
-            <a
-              href={brand.marketingUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden hover:text-foreground sm:inline"
-            >
-              take-bring.eu ↗
-            </a>
-            <Link href="/login" className="hover:text-foreground">
-              Sign in
-            </Link>
-          </nav>
-        </div>
-      </header>
-
-      {hasVatError ? (
-        <section className="w-full bg-surface-low px-4 py-2 pt-20 lg:px-8">
-          <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-1 font-semibold text-destructive">
-                <span className="size-2 animate-pulse rounded-full bg-destructive" />
-                GATEWAY REJECTION: HTTP 422
-              </span>
-              <span className="opacity-40">/</span>
-              <span>
-                Node:{" "}
-                <code className="font-mono text-foreground">fra-edge-04.vies.ec</code>
-              </span>
-            </div>
-            <span className="rounded bg-surface-container px-2 py-0.5 font-mono text-foreground">
-              SOAP/REST SYNC
-            </span>
-          </div>
-        </section>
-      ) : null}
-
-      <main
-        className={cn(
-          "flex flex-1 flex-col items-center px-4 pb-10 lg:px-8",
-          hasVatError ? "pt-6" : "pt-24",
-        )}
-      >
-        {/* Stepper */}
-        <div className="mb-8 w-full max-w-[620px]">
-          <div className="grid grid-cols-3 gap-2">
-            <div className="flex flex-col gap-1.5">
-              <div className="h-1.5 w-full rounded-full bg-success" />
-              <div className="flex items-center gap-1 text-success">
-                <CheckCircle2 className="size-[15px]" aria-hidden />
-                <span className="truncate text-[11px] font-semibold">
-                  1. Role Selection
-                </span>
-              </div>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <div
-                className={cn(
-                  "relative h-1.5 w-full overflow-hidden rounded-full",
-                  hasVatError ? "bg-destructive" : "bg-[#ABC629]",
-                )}
-              />
-              <div
-                className={cn(
-                  "flex items-center gap-1 text-[11px] font-semibold",
-                  hasVatError ? "text-destructive" : "text-brand-dark",
-                )}
-              >
-                <span className="truncate">
-                  2. Company &amp; VIES
-                  {!hasVatError ? (
-                    <span className="ml-1 inline-block rounded-full bg-[#D5E97D] px-1.5 text-[10px] font-bold uppercase text-[#181E00]">
-                      Active
-                    </span>
-                  ) : null}
-                </span>
-              </div>
-            </div>
-            <div className="flex flex-col gap-1.5 opacity-50">
-              <div className="h-1.5 w-full rounded-full bg-surface-high" />
-              <div className="flex items-center gap-1 text-muted-foreground">
-                <Circle className="size-[15px]" aria-hidden />
-                <span className="truncate text-[11px]">3. Activation &amp; KYC</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Form card */}
-        <div className="relative w-full max-w-[620px] rounded-[8px] border border-outline bg-card p-6 shadow-[0_4px_20px_rgba(21,30,16,0.06)] md:p-8">
-          <div className="mb-6">
-            <div className="mb-2 inline-flex items-center gap-1.5 rounded-md border border-outline bg-surface-container px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-              <span className="inline-block size-1.5 rounded-full bg-brand-dark" />
-              Shipper Account (Class A-1) · EU VIES Registration
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground md:text-[32px] md:leading-10">
-              Shipper company details
-            </h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              Enter your registered European commercial entity and contact information
-              to establish your dispatch profile.
-            </p>
-          </div>
-
+    <AuthSignupShell
+      step2Label="Company & VIES"
+      step2Error={hasVatError}
+      title="shipper details"
+      subtitle="Enter your registered EU entity and contact information."
+    >
           {hasVatError ? (
             <div
               className="mb-6 flex items-start gap-2 rounded-[8px] bg-error-container p-4 shadow-sm"
@@ -262,7 +133,7 @@ export function ShipperRegisterForm() {
             </div>
           ) : null}
 
-          <form className="space-y-4" onSubmit={onSubmit}>
+          <form className="space-y-5" onSubmit={onSubmit}>
             <div className="flex flex-col gap-1">
               <label
                 htmlFor="companyName"
@@ -457,7 +328,7 @@ export function ShipperRegisterForm() {
                   type="checkbox"
                   name="terms"
                   required
-                  className="mt-0.5 size-[18px] cursor-pointer rounded accent-[#556500]"
+                  className="mt-0.5 size-[18px] cursor-pointer rounded accent-[#0F6B3D]"
                 />
                 <span className="select-none text-xs leading-relaxed text-muted-foreground">
                   I agree to the Take &amp; Bring Business Terms of Carriage, B2B Platform
@@ -470,7 +341,7 @@ export function ShipperRegisterForm() {
             <div className="pt-2">
               <Button
                 type="submit"
-                className="h-12 w-full text-sm font-bold"
+                className="h-12 w-full rounded-full bg-[#ABC629] text-sm font-bold text-[#151E10] hover:bg-[#8FA622]"
                 disabled={loading}
               >
                 {loading
@@ -481,21 +352,9 @@ export function ShipperRegisterForm() {
                 {!loading ? <ArrowRight /> : null}
               </Button>
             </div>
-
-            <p className="pt-2 text-center text-xs text-muted-foreground">
-              Already registered with Take &amp; Bring Business?
-              <Link
-                href="/login"
-                className="ml-1 inline-flex items-center font-semibold text-brand-dark hover:underline"
-              >
-                Sign in to Business Portal →
-              </Link>
-            </p>
           </form>
-        </div>
 
-        {/* Trust note */}
-        <div className="mt-6 w-full max-w-[620px] rounded-[8px] border border-outline bg-surface-container p-4 shadow-sm">
+        <div className="mt-6 rounded-[8px] border border-outline bg-surface-container p-4 shadow-sm">
           <div className="flex items-start gap-3">
             <div className="flex size-8 shrink-0 items-center justify-center rounded-[8px] border border-outline bg-surface-high text-brand-dark">
               <ShieldCheck className="size-5" aria-hidden />
@@ -523,45 +382,28 @@ export function ShipperRegisterForm() {
           </div>
         </div>
 
-        {hasVatError ? (
-          <div className="mt-4 flex w-full max-w-[620px] flex-col items-center justify-between gap-2 rounded-[8px] bg-surface-container p-4 text-xs text-muted-foreground sm:flex-row">
-            <div className="flex items-center gap-2">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-high">
-                <Headset className="size-[18px]" aria-hidden />
-              </div>
-              <div>
-                <span className="font-semibold text-foreground">
-                  Urgent Dispatch Onboarding?
-                </span>
-                <p className="text-[12px]">Contact our carrier onboarding desk.</p>
-              </div>
+      {hasVatError ? (
+        <div className="mt-4 flex flex-col items-center justify-between gap-2 rounded-[8px] bg-surface-container p-4 text-xs text-muted-foreground sm:flex-row">
+          <div className="flex items-center gap-2">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-high">
+              <Headset className="size-[18px]" aria-hidden />
             </div>
-            <a
-              href="tel:+49408221490"
-              className="inline-flex items-center gap-1 rounded-[8px] bg-card px-3 py-1.5 text-[11px] font-semibold text-foreground"
-            >
-              <Phone className="size-3.5" aria-hidden />
-              +49 40 8221 490
-            </a>
+            <div>
+              <span className="font-semibold text-foreground">
+                Urgent Dispatch Onboarding?
+              </span>
+              <p className="text-[12px]">Contact our carrier onboarding desk.</p>
+            </div>
           </div>
-        ) : null}
-      </main>
-
-      <footer className="mt-auto w-full bg-surface-low shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
-        <div className="mx-auto flex w-full max-w-[1400px] flex-col items-center justify-between gap-2 px-4 py-4 text-xs text-muted-foreground md:flex-row lg:px-8">
-          <div>© {brand.legalName} · Hamburg, Germany</div>
-          <div className="flex items-center gap-6">
-            <span className="flex items-center gap-1">
-              <Lock className="size-3.5 text-success" aria-hidden />
-              Encrypted TLS 1.3
-            </span>
-            <span className="flex items-center gap-1">
-              <span className="size-2 rounded-full bg-success" />
-              EU VIES Gateway Online
-            </span>
-          </div>
+          <a
+            href="tel:+49408221490"
+            className="inline-flex items-center gap-1 rounded-[8px] bg-card px-3 py-1.5 text-[11px] font-semibold text-foreground"
+          >
+            <Phone className="size-3.5" aria-hidden />
+            +49 40 8221 490
+          </a>
         </div>
-      </footer>
-    </div>
+      ) : null}
+    </AuthSignupShell>
   );
 }

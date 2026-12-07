@@ -1,35 +1,34 @@
 import { cn } from "@/lib/utils";
 import { formatStatus } from "@/lib/format";
 
-/** Design System v1.0 — Module E (chip + text) */
 const STATUS_CLASS: Record<string, string> = {
-  DRAFT: "bg-[#ECF8DF] border-[#767964] text-[#454836]",
-  PENDING_ADMIN: "bg-[#ECF8DF] border-[#767964] text-[#454836]",
-  PUBLISHED: "bg-[#E6F2DA] border-[#556500] text-[#556500]",
-  RECEIVING_OFFERS: "bg-[#D3EF51] border-[#ABC629] text-[#151E10]",
-  OFFER_SELECTED: "bg-[#D3EF51] border-[#ABC629] text-[#151E10]",
-  ASSIGNED: "bg-[#E6F2DA] border-[#556500] text-[#556500]",
-  IN_TRANSIT: "bg-[#E6F2DA] border-[#556500] text-[#556500]",
-  DELIVERED: "bg-[#D1E8D5] border-[#2C6A3D] text-[#2C6A3D]",
-  CANCELLED: "bg-[#FFDAD6] border-[#BA1A1A] text-[#BA1A1A]",
-  EXPIRED: "bg-[#FFDAD6] border-[#BA1A1A] text-[#BA1A1A]",
-  PENDING: "bg-[#ECF8DF] border-[#767964] text-[#454836]",
-  ACCEPTED: "bg-[#D1E8D5] border-[#2C6A3D] text-[#2C6A3D]",
-  REJECTED: "bg-[#FFDAD6] border-[#BA1A1A] text-[#BA1A1A]",
-  SUBMITTED: "bg-[#ECF8DF] border-[#767964] text-[#454836]",
-  UNDER_REVIEW: "bg-[#ECF8DF] border-[#767964] text-[#454836]",
-  APPROVED: "bg-[#D1E8D5] border-[#2C6A3D] text-[#2C6A3D]",
-  ACTIVE: "bg-[#D1E8D5] border-[#2C6A3D] text-[#2C6A3D]",
-  SUSPENDED: "bg-[#FFDAD6] border-[#BA1A1A] text-[#BA1A1A]",
-  DELETED: "bg-[#ECF8DF] border-[#767964] text-[#454836]",
-  INVITED: "bg-[#ECF8DF] border-[#767964] text-[#454836]",
-  MAINTENANCE: "bg-[#ECF8DF] border-[#767964] text-[#454836]",
-  INACTIVE: "bg-[#ECF8DF] border-[#767964] text-[#454836]",
-  AWAITING_PAYMENT: "bg-[#ECF8DF] border-[#767964] text-[#454836]",
-  AUTHORIZED: "bg-[#E6F2DA] border-[#556500] text-[#556500]",
-  CAPTURED: "bg-[#D1E8D5] border-[#2C6A3D] text-[#2C6A3D]",
-  RELEASED: "bg-[#D1E8D5] border-[#2C6A3D] text-[#2C6A3D]",
-  REFUNDED: "bg-[#FFDAD6] border-[#BA1A1A] text-[#BA1A1A]",
+  DRAFT: "bg-surface-low border-outline-strong text-muted-foreground",
+  PENDING_ADMIN: "bg-surface-low border-outline-strong text-muted-foreground",
+  PUBLISHED: "bg-surface-container border-brand-dark text-brand-dark",
+  RECEIVING_OFFERS: "bg-brand-accent/20 border-brand-accent text-brand-dark",
+  OFFER_SELECTED: "bg-brand-accent/20 border-brand-accent text-brand-dark",
+  ASSIGNED: "bg-surface-container border-brand-dark text-brand-dark",
+  IN_TRANSIT: "bg-surface-container border-brand-dark text-brand-dark",
+  DELIVERED: "bg-success-container border-success text-success",
+  CANCELLED: "bg-error-container border-destructive text-destructive",
+  EXPIRED: "bg-error-container border-destructive text-destructive",
+  PENDING: "bg-surface-low border-outline-strong text-muted-foreground",
+  ACCEPTED: "bg-success-container border-success text-success",
+  REJECTED: "bg-error-container border-destructive text-destructive",
+  SUBMITTED: "bg-surface-low border-outline-strong text-muted-foreground",
+  UNDER_REVIEW: "bg-surface-low border-outline-strong text-muted-foreground",
+  APPROVED: "bg-success-container border-success text-success",
+  ACTIVE: "bg-success-container border-success text-success",
+  SUSPENDED: "bg-error-container border-destructive text-destructive",
+  DELETED: "bg-surface-low border-outline-strong text-muted-foreground",
+  INVITED: "bg-surface-low border-outline-strong text-muted-foreground",
+  MAINTENANCE: "bg-surface-low border-outline-strong text-muted-foreground",
+  INACTIVE: "bg-surface-low border-outline-strong text-muted-foreground",
+  AWAITING_PAYMENT: "bg-surface-low border-outline-strong text-muted-foreground",
+  AUTHORIZED: "bg-surface-container border-brand-dark text-brand-dark",
+  CAPTURED: "bg-success-container border-success text-success",
+  RELEASED: "bg-success-container border-success text-success",
+  REFUNDED: "bg-error-container border-destructive text-destructive",
 };
 
 const PULSE = new Set(["RECEIVING_OFFERS", "PUBLISHED", "PENDING_ADMIN"]);
@@ -46,7 +45,8 @@ export function StatusBadge({
     <span
       className={cn(
         "inline-flex items-center gap-1.5 rounded-[8px] border px-2.5 py-1 text-[11px] font-semibold",
-        STATUS_CLASS[status] || "bg-[#ECF8DF] border-[#C6C8B0] text-[#454836]",
+        STATUS_CLASS[status] ||
+          "bg-surface-low border-outline text-muted-foreground",
         className,
       )}
     >

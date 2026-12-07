@@ -42,9 +42,22 @@ export async function POST(request: Request) {
       },
     });
 
+    let redirectTo = roleHome(user.role);
+    if (user.role !== "SUPER_ADMIN") {
+      const { userNeedsKycGate } = await import("@/lib/kyc");
+      if (
+        await userNeedsKycGate({
+          id: user.id,
+          role: user.role,
+        })
+      ) {
+        redirectTo = "/activation";
+      }
+    }
+
     const response = NextResponse.json({
       ok: true,
-      redirectTo: roleHome(user.role),
+      redirectTo,
       user: {
         id: user.id,
         email: user.email,

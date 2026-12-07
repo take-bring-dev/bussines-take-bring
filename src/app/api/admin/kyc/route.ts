@@ -46,6 +46,28 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
   }
 
+  if (status === "APPROVED") {
+    const targetUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { role: true, documents: { select: { type: true } } },
+    });
+    if (!targetUser) {
+      return NextResponse.json({ error: "User not found." }, { status: 404 });
+    }
+    const { kycRequirementsForRole } = await import("@/lib/kyc");
+    const required = kycRequirementsForRole(targetUser.role).filter((r) => r.required);
+    const have = new Set(targetUser.documents.map((d) => d.type));
+    const missing = required.filter((r) => !have.has(r.type));
+    if (missing.length) {
+      return NextResponse.json(
+        {
+          error: `Cannot approve — missing required docs: ${missing.map((m) => m.label).join(", ")}`,
+        },
+        { status: 400 },
+      );
+    }
+  }
+
   await prisma.$transaction(async (tx) => {
     await tx.profile.update({
       where: { userId },
@@ -62,15 +84,25 @@ export async function PATCH(request: Request) {
     });
   });
 
+  const target = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true },
+  });
+  const { roleHome } = await import("@/lib/auth/session");
+  const href =
+    status === "APPROVED" && target
+      ? roleHome(target.role)
+      : "/activation";
+
   await notifyUser({
     userId,
     type: status === "APPROVED" ? "kyc.approved" : "kyc.rejected",
     title: status === "APPROVED" ? "KYC approved" : "KYC rejected",
     body:
       status === "APPROVED"
-        ? "You can now publish loads / apply to jobs."
+        ? "Your EU KYC is approved. You can use the marketplace now."
         : note || "Please update your documents and resubmit.",
-    href: "/activation",
+    href,
   });
 
   return NextResponse.json({ ok: true });

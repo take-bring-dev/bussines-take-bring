@@ -6,6 +6,7 @@ import {
   Activity,
   Bell,
   LayoutDashboard,
+  MapPin,
   Package,
   Truck,
   Users,
@@ -28,18 +29,21 @@ const navByRole: Record<"shipper" | "carrier" | "admin", NavItem[]> = {
   shipper: [
     { href: "/s", label: "Overview", icon: LayoutDashboard },
     { href: "/s/loads", label: "Loads", icon: Package },
+    { href: "/s/tracking", label: "Tracking", icon: MapPin },
   ],
   carrier: [
     { href: "/c", label: "Overview", icon: LayoutDashboard },
     { href: "/c/loads", label: "Open loads", icon: Package },
     { href: "/c/fleet", label: "Fleet", icon: Truck },
+    { href: "/c/tracking", label: "Tracking", icon: MapPin },
   ],
   admin: [
     { href: "/admin", label: "Overview", icon: LayoutDashboard },
     { href: "/admin/activity", label: "Timeline", icon: Activity },
+    { href: "/admin/loads", label: "Loads", icon: Package },
+    { href: "/admin/tracking", label: "Tracking", icon: MapPin },
     { href: "/admin/users", label: "Users", icon: Users },
     { href: "/admin/kyc", label: "KYC", icon: Shield },
-    { href: "/admin/loads", label: "Loads", icon: Package },
   ],
 };
 

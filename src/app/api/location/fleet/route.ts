@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRoles } from "@/lib/auth/session";
 import { getCompanyForAdmin } from "@/lib/fleet";
+import { buildTrackingLocations } from "@/lib/location-tracking";
 
-/** Latest locations for company fleet (or all for admin). */
+/** Latest locations for company fleet (or all drivers for admin). */
 export async function GET() {
   const auth = await requireRoles(
     "CARRIER_COMPANY_ADMIN",
@@ -18,7 +19,7 @@ export async function GET() {
   if (auth.user.role === "SUPER_ADMIN") {
     const drivers = await prisma.driver.findMany({
       where: { userId: { not: null }, status: { not: "SUSPENDED" } },
-      select: { userId: true, id: true, fullName: true },
+      select: { userId: true },
     });
     userIds = drivers.map((d) => d.userId!).filter(Boolean);
   } else {
@@ -37,46 +38,6 @@ export async function GET() {
     userIds = drivers.map((d) => d.userId!).filter(Boolean);
   }
 
-  if (!userIds.length) {
-    return NextResponse.json({ locations: [] });
-  }
-
-  const [latest, drivers] = await Promise.all([
-    prisma.driverLocationLatest.findMany({
-      where: { userId: { in: userIds } },
-      orderBy: { recordedAt: "desc" },
-    }),
-    prisma.driver.findMany({
-      where: { userId: { in: userIds } },
-      select: {
-        id: true,
-        userId: true,
-        fullName: true,
-        vehicle: { select: { label: true, plateNumber: true } },
-      },
-    }),
-  ]);
-
-  const byUser = new Map(drivers.map((d) => [d.userId!, d]));
-
-  return NextResponse.json({
-    locations: latest.map((loc) => {
-      const d = byUser.get(loc.userId);
-      return {
-        userId: loc.userId,
-        driverId: d?.id ?? null,
-        fullName: d?.fullName ?? "Driver",
-        vehicleLabel: d?.vehicle
-          ? `${d.vehicle.label} (${d.vehicle.plateNumber})`
-          : null,
-        lat: loc.lat,
-        lng: loc.lng,
-        speedMps: loc.speedMps,
-        headingDeg: loc.headingDeg,
-        accuracyM: loc.accuracyM,
-        source: loc.source,
-        recordedAt: loc.recordedAt.toISOString(),
-      };
-    }),
-  });
+  const locations = await buildTrackingLocations(userIds);
+  return NextResponse.json({ locations, scope: auth.user.role === "SUPER_ADMIN" ? "all" : "fleet" });
 }

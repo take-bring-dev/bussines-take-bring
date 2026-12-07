@@ -99,6 +99,12 @@ enum DocumentType {
   VAT_PROOF
   CARRIER_INSURANCE
   DRIVING_LICENCE
+  IDENTITY_DOCUMENT
+  HAULAGE_LICENCE
+  UBO_DECLARATION
+  PROFESSIONAL_COMPETENCE
+  TACHOGRAPH_CARD
+  RESIDENCE_PERMIT
   OTHER
 }
 
@@ -508,21 +514,24 @@ model DeviceToken {
 }
 
 model Document {
-  id         String         @id @default(cuid())
-  userId     String         @map("user_id")
-  type       DocumentType
-  fileName   String         @map("file_name")
-  storagePath String        @map("storage_path")
-  mimeType   String?        @map("mime_type")
-  sizeBytes  Int?           @map("size_bytes")
-  expiresAt  DateTime?      @map("expires_at")
-  status     DocumentStatus @default(PENDING)
-  createdAt  DateTime       @default(now()) @map("created_at")
-  updatedAt  DateTime       @updatedAt @map("updated_at")
+  id          String         @id @default(cuid())
+  userId      String         @map("user_id")
+  type        DocumentType
+  fileName    String         @map("file_name")
+  storagePath String         @map("storage_path")
+  /// File bytes (KYC uploads). Prefer external object storage later for large fleets.
+  content     Bytes?
+  mimeType    String?        @map("mime_type")
+  sizeBytes   Int?           @map("size_bytes")
+  expiresAt   DateTime?      @map("expires_at")
+  status      DocumentStatus @default(PENDING)
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([userId, type])
   @@map("documents")
 }
 

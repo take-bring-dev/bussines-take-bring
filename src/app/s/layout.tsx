@@ -14,6 +14,11 @@ export default async function ShipperLayout({
     redirect("/login");
   }
 
+  if (user.role === "SHIPPER") {
+    const { userNeedsKycGate } = await import("@/lib/kyc");
+    if (await userNeedsKycGate(user)) redirect("/activation");
+  }
+
   const [profile, unreadCount] = await Promise.all([
     prisma.shipperProfile.findUnique({ where: { userId: user.id } }),
     prisma.notification.count({

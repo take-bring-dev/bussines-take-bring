@@ -46,7 +46,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
               "pointer-events-auto w-full max-w-sm rounded-[8px] border-2 bg-white px-4 py-3 text-xs shadow-sm sm:w-80",
               t.kind === "success" && "border-[#2C6A3D]",
               t.kind === "error" && "border-[#BA1A1A]",
-              t.kind === "info" && "border-[#556500]",
+              t.kind === "info" && "border-[#0F6B3D]",
             )}
           >
             <p
@@ -54,7 +54,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 "font-bold",
                 t.kind === "success" && "text-[#2C6A3D]",
                 t.kind === "error" && "text-[#BA1A1A]",
-                t.kind === "info" && "text-[#556500]",
+                t.kind === "info" && "text-[#0F6B3D]",
               )}
             >
               {t.title}

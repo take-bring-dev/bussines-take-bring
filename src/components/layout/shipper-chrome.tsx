@@ -7,6 +7,7 @@ import {
   FileText,
   LayoutDashboard,
   LogOut,
+  MapPinned,
   Menu,
   Package,
   Plus,
@@ -29,6 +30,7 @@ const NAV = [
     icon: LayoutDashboard,
   },
   { href: "/s/loads", label: "Active Contracts", icon: Package },
+  { href: "/s/tracking", label: "Track loads", icon: MapPinned },
   { href: "/s/billing", label: "Billing & Escrow", icon: FileText },
   { href: "/s/settings", label: "Settings", icon: Settings },
 ] as const;

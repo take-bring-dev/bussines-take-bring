@@ -1,12 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   ArrowRight,
   BadgeCheck,
-  Check,
   Lock,
   Phone,
   RefreshCw,
@@ -14,9 +12,9 @@ import {
   Truck,
   Zap,
 } from "lucide-react";
+import { AuthSignupShell } from "@/components/auth/auth-signup-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { brand } from "@/config/brand";
 import { cn } from "@/lib/utils";
 
 const VEHICLE_OPTIONS = [
@@ -110,205 +108,12 @@ export function CarrierIndividualRegisterForm() {
   }
 
   return (
-    <div className="flex min-h-svh flex-col bg-surface text-foreground antialiased">
-      <header className="fixed top-0 z-50 w-full border-b border-outline/40 bg-surface/85 shadow-[0_1px_8px_rgba(21,30,16,0.04)] backdrop-blur-xl">
-        <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center justify-between gap-4 px-4 lg:px-8">
-          <Link
-            href="/register"
-            className="rounded-[8px] px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-surface-container hover:text-foreground"
-          >
-            ← Back to role selection
-          </Link>
-          <div className="flex items-center gap-2">
-            <Link href="/" className="flex items-center gap-1.5">
-              <span className="text-xl font-bold tracking-tight text-brand-dark">
-                T&amp;B
-              </span>
-              <span className="hidden text-xl font-medium tracking-tight sm:inline">
-                Take &amp; Bring
-              </span>
-              <span className="ml-1 hidden text-[11px] uppercase tracking-wider text-muted-foreground md:inline">
-                Business
-              </span>
-            </Link>
-            <span className="rounded-full bg-surface-container px-2 py-0.5 text-[11px] font-medium text-brand-dark">
-              Solo Operator Onboarding
-            </span>
-          </div>
-          <nav className="hidden items-center gap-4 text-xs text-muted-foreground sm:flex">
-            <a
-              href={brand.marketingUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-foreground"
-            >
-              take-bring.eu ↗
-            </a>
-            <Link href="/login" className="hover:text-foreground">
-              Sign in
-            </Link>
-          </nav>
-        </div>
-      </header>
-
-      {passwordMismatch ? (
-        <aside
-          aria-label="System Diagnostics"
-          className="w-full bg-error-container px-4 py-2 pt-[4.5rem] text-[11px] text-[#93000A] shadow-sm lg:px-8"
-        >
-          <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-1">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="inline-block size-2 shrink-0 animate-pulse rounded-full bg-destructive" />
-              <span className="font-bold uppercase tracking-tight text-destructive">
-                GATEWAY VALIDATION:
-              </span>
-              <span className="font-semibold">HTTP 422</span>
-              <span className="opacity-60">•</span>
-              <span className="font-mono font-semibold">Code: AUTH-PWD-MISMATCH</span>
-              <span className="hidden opacity-60 sm:inline">•</span>
-              <span className="hidden font-mono opacity-90 sm:inline">
-                Form Session: SOLO-44102-PL
-              </span>
-            </div>
-            <div className="flex shrink-0 items-center gap-2 font-mono text-[10px] uppercase tracking-wider opacity-80">
-              <span className="hidden md:inline">Dual-channel validation active</span>
-              <span className="hidden opacity-40 md:inline">•</span>
-              <span>Latency: 42ms</span>
-              <span className="opacity-40">•</span>
-              <span>Endpoint: /v2/auth/register/solo</span>
-            </div>
-          </div>
-        </aside>
-      ) : null}
-
-      <main
-        className={cn(
-          "flex flex-1 flex-col items-center px-4 pb-10 lg:px-8",
-          passwordMismatch ? "pt-6" : "pt-24",
-        )}
-      >
-        {/* Stepper */}
-        <nav
-          aria-label="Registration Progress"
-          className="mb-8 w-full max-w-[680px]"
-        >
-          <div className="flex items-center justify-between gap-1.5 rounded-[8px] bg-surface-container p-2 shadow-sm">
-            <div className="flex shrink-0 items-center gap-1.5 rounded-[8px] bg-card px-2 py-1.5 shadow-sm">
-              <span className="flex size-5 items-center justify-center rounded-full bg-success text-[12px] font-bold text-white">
-                ✓
-              </span>
-              <div className="flex flex-col">
-                <span className="text-[11px] font-bold tracking-tight text-success">
-                  Step 1
-                </span>
-                <span className="whitespace-nowrap text-xs font-semibold text-foreground">
-                  Role Selected
-                </span>
-              </div>
-            </div>
-            <div
-              className={cn(
-                "mx-1 h-0.5 flex-1 rounded-full",
-                passwordMismatch ? "bg-success/40" : "bg-[#ABC629]",
-              )}
-            />
-            <div
-              className={cn(
-                "flex shrink-0 items-center gap-1.5 rounded-[8px] px-3 py-1.5 shadow-sm",
-                passwordMismatch
-                  ? "bg-error-container"
-                  : "bg-primary-container text-on-primary-container",
-              )}
-            >
-              <span
-                className={cn(
-                  "flex size-5 items-center justify-center rounded-full text-[11px] font-bold",
-                  passwordMismatch
-                    ? "bg-destructive text-white"
-                    : "bg-on-primary-container text-primary-container",
-                )}
-              >
-                {passwordMismatch ? "!" : "2"}
-              </span>
-              <div className="flex flex-col">
-                <div className="flex items-center gap-1">
-                  <span
-                    className={cn(
-                      "text-[11px] font-bold uppercase tracking-wider",
-                      passwordMismatch
-                        ? "text-destructive"
-                        : "text-on-primary-container/80",
-                    )}
-                  >
-                    {passwordMismatch ? "Step 2" : "Active"}
-                  </span>
-                  {passwordMismatch ? (
-                    <span className="rounded-full bg-destructive px-1.5 text-[10px] font-semibold uppercase tracking-wider text-white">
-                      Error
-                    </span>
-                  ) : null}
-                </div>
-                <span
-                  className={cn(
-                    "whitespace-nowrap text-xs font-bold",
-                    passwordMismatch ? "text-destructive" : "text-on-primary-container",
-                  )}
-                >
-                  Solo Operator Details
-                </span>
-              </div>
-            </div>
-            <div className="mx-1 h-0.5 flex-1 rounded-full bg-surface-high" />
-            <div className="flex shrink-0 items-center gap-1.5 px-2 py-1.5 text-muted-foreground opacity-75">
-              <span className="flex size-5 items-center justify-center rounded-full bg-surface-high text-[11px] font-medium">
-                3
-              </span>
-              <div className="flex flex-col">
-                <span className="text-[11px] tracking-tight">Step 3</span>
-                <span className="whitespace-nowrap text-xs font-medium">
-                  Activation &amp; KYC
-                </span>
-              </div>
-            </div>
-          </div>
-        </nav>
-
-        <section className="relative flex w-full max-w-[680px] flex-col overflow-hidden rounded-[8px] bg-card p-6 shadow-md sm:p-8">
-          <div className="absolute left-0 right-0 top-0 h-1.5 bg-gradient-to-r from-[#ABC629] via-brand-dark to-[#D3EF51]" />
-
-          <div className="mb-4 flex items-center justify-between gap-2">
-            <div
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-semibold uppercase tracking-wider",
-                passwordMismatch
-                  ? "bg-error-container text-destructive"
-                  : "bg-surface-container text-brand-dark",
-              )}
-            >
-              <span
-                className={cn(
-                  "inline-block size-2 animate-pulse rounded-full",
-                  passwordMismatch ? "bg-destructive" : "bg-brand-dark",
-                )}
-              />
-              {passwordMismatch
-                ? "Independent Operator (Class C-Solo) · Validation Failed"
-                : "Independent Operator (Class C-Solo) · EU Transport Protocol"}
-            </div>
-            <span className="font-mono text-[11px] text-muted-foreground">
-              {passwordMismatch ? "EU-VIES Sync: OK" : "EU Standard V4.2"}
-            </span>
-          </div>
-
-          <h1 className="mb-1.5 text-2xl font-semibold tracking-tight text-foreground md:text-[32px] md:leading-10">
-            Solo operator details
-          </h1>
-          <p className="mb-6 text-sm leading-relaxed text-muted-foreground">
-            Enter your legal personal credentials, commercial trade register details, and
-            transport vehicle specifications to unlock direct mobile load bidding across EU
-            freight corridors.
-          </p>
-
+    <AuthSignupShell
+      step2Label="Operator details"
+      step2Error={passwordMismatch}
+      title="solo operator details"
+      subtitle="Legal credentials, trade register, and vehicle specs for EU bidding."
+    >
           {passwordMismatch ? (
             <div
               className="mb-6 flex items-start gap-2 rounded-[8px] bg-error-container p-4 shadow-sm"
@@ -344,7 +149,7 @@ export function CarrierIndividualRegisterForm() {
             </div>
           ) : null}
 
-          <form className="flex flex-col gap-4" onSubmit={onSubmit} noValidate={passwordMismatch}>
+          <form className="flex flex-col gap-5" onSubmit={onSubmit} noValidate={passwordMismatch}>
             <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between gap-2">
                 <label htmlFor="name" className="text-sm font-semibold text-foreground">
@@ -419,7 +224,7 @@ export function CarrierIndividualRegisterForm() {
                 required
                 value={vehicleType}
                 onChange={(e) => setVehicleType(e.target.value)}
-                className="flex h-10 w-full appearance-none rounded-[8px] border border-[#C6C8B0] bg-white px-3 text-xs text-[#151E10] focus-visible:border-2 focus-visible:border-[#556500] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(171,198,41,0.5)]"
+                className="flex h-10 w-full appearance-none rounded-[8px] border border-[#C6C8B0] bg-white px-3 text-xs text-[#151E10] focus-visible:border-2 focus-visible:border-[#0F6B3D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(27,184,90,0.5)]"
               >
                 {VEHICLE_OPTIONS.map((o) => (
                   <option key={o.value} value={o.value}>
@@ -563,7 +368,7 @@ export function CarrierIndividualRegisterForm() {
                   type="checkbox"
                   name="terms"
                   required
-                  className="mt-0.5 size-4 shrink-0 cursor-pointer rounded accent-[#556500]"
+                  className="mt-0.5 size-4 shrink-0 cursor-pointer rounded accent-[#0F6B3D]"
                 />
                 <span className="text-xs leading-snug text-foreground">
                   I confirm holding a valid commercial freight transport permit, valid EU
@@ -580,7 +385,7 @@ export function CarrierIndividualRegisterForm() {
 
             <Button
               type="submit"
-              className="mt-1 h-12 w-full text-sm font-bold"
+              className="mt-1 h-12 w-full rounded-full bg-[#ABC629] text-sm font-bold text-[#151E10] hover:bg-[#8FA622]"
               disabled={loading}
             >
               {loading ? (
@@ -597,20 +402,9 @@ export function CarrierIndividualRegisterForm() {
                 </>
               )}
             </Button>
-
-            <p className="text-center text-xs text-muted-foreground">
-              Already registered with Take &amp; Bring Business?
-              <Link
-                href="/login"
-                className="ml-1 font-semibold text-brand-dark underline hover:text-on-primary-container"
-              >
-                Sign in to Business Portal →
-              </Link>
-            </p>
           </form>
-        </section>
 
-        <section className="mt-6 w-full max-w-[680px] rounded-[8px] bg-surface-container p-4 shadow-sm sm:p-6">
+        <section className="mt-6 rounded-[8px] bg-surface-container p-4 shadow-sm sm:p-6">
           <div className="flex items-start gap-4">
             <div className="flex size-10 shrink-0 items-center justify-center rounded-[8px] bg-card text-brand-dark shadow-sm">
               <Zap className="size-6" aria-hidden />
@@ -647,59 +441,41 @@ export function CarrierIndividualRegisterForm() {
           </div>
         </section>
 
-        {passwordMismatch ? (
-          <div className="mt-6 flex w-full max-w-[680px] flex-col items-center justify-between gap-4 rounded-[8px] bg-surface-container p-4 shadow-sm sm:flex-row">
-            <div className="flex items-start gap-2">
-              <Phone className="mt-0.5 size-6 shrink-0 text-brand-dark" aria-hidden />
-              <div>
-                <span className="block text-sm font-semibold text-foreground">
-                  Need assistance with registration or vehicle compliance?
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  Solo Dispatch Desk is available Mon–Fri 06:00 – 22:00 CET
-                </span>
-              </div>
-            </div>
-            <a
-              href="tel:+49408221490"
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[8px] bg-card px-4 text-xs font-semibold text-foreground shadow-sm"
-            >
-              <Phone className="size-4 text-success" aria-hidden />
-              +49 40 8221 490
-            </a>
-          </div>
-        ) : (
-          <div className="mt-4 flex w-full max-w-[680px] items-center justify-between gap-2 px-2 text-[11px] text-muted-foreground">
-            <div className="flex items-center gap-2">
-              <span className="size-2 animate-pulse rounded-full bg-brand-dark" />
-              <span>
-                Operational: 3,420 loads dispatched in EU Central Corridors today
+      {passwordMismatch ? (
+        <div className="mt-6 flex flex-col items-center justify-between gap-4 rounded-[8px] bg-surface-container p-4 shadow-sm sm:flex-row">
+          <div className="flex items-start gap-2">
+            <Phone className="mt-0.5 size-6 shrink-0 text-brand-dark" aria-hidden />
+            <div>
+              <span className="block text-sm font-semibold text-foreground">
+                Need assistance with registration or vehicle compliance?
+              </span>
+              <span className="text-xs text-muted-foreground">
+                Solo Dispatch Desk is available Mon–Fri 06:00 – 22:00 CET
               </span>
             </div>
-            <div className="hidden items-center gap-1 sm:flex">
-              <ShieldCheck className="size-3.5" aria-hidden />
-              <span>CMR Insurance Standard ISO 27001</span>
-            </div>
           </div>
-        )}
-      </main>
-
-      <footer className="mt-auto w-full bg-surface-low shadow-[0_-1px_6px_rgba(21,30,16,0.03)]">
-        <div className="mx-auto flex w-full max-w-[1600px] flex-col items-center justify-between gap-2 px-4 py-4 text-[11px] text-muted-foreground sm:flex-row lg:px-8">
-          <div className="flex items-center gap-1.5">
-            <span>© {brand.legalName}</span>
-            <span>•</span>
-            <span>Hamburg, Germany</span>
-          </div>
-          <div className="flex items-center gap-4">
-            <span>Encrypted TLS 1.3</span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="inline-block size-1.5 rounded-full bg-success" />
-              EU VIES Gateway Online
+          <a
+            href="tel:+49408221490"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[8px] bg-card px-4 text-xs font-semibold text-foreground shadow-sm"
+          >
+            <Phone className="size-4 text-success" aria-hidden />
+            +49 40 8221 490
+          </a>
+        </div>
+      ) : (
+        <div className="mt-4 flex items-center justify-between gap-2 px-2 text-[11px] text-muted-foreground">
+          <div className="flex items-center gap-2">
+            <span className="size-2 animate-pulse rounded-full bg-brand-dark" />
+            <span>
+              Operational: 3,420 loads dispatched in EU Central Corridors today
             </span>
           </div>
+          <div className="hidden items-center gap-1 sm:flex">
+            <ShieldCheck className="size-3.5" aria-hidden />
+            <span>CMR Insurance Standard ISO 27001</span>
+          </div>
         </div>
-      </footer>
-    </div>
+      )}
+    </AuthSignupShell>
   );
 }

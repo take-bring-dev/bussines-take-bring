@@ -68,7 +68,7 @@ export async function POST(request: Request) {
             role,
             name: displayName,
             phone: body.phone?.trim() || null,
-            profile: { create: { kycStatus: "SUBMITTED" } },
+            profile: { create: { kycStatus: "DRAFT" } },
           },
         });
 

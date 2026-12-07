@@ -109,6 +109,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: auth.status });
   }
 
+  const { assertKycApproved } = await import("@/lib/kyc");
+  const kyc = await assertKycApproved(auth.user);
+  if (!kyc.ok) {
+    return NextResponse.json({ error: kyc.error }, { status: kyc.status });
+  }
+
   try {
     const body = await request.json();
     const submit = Boolean(body.publish); // "publish" from form = submit for admin

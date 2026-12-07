@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRoles } from "@/lib/auth/session";
 import { getCompanyForAdmin, getDriverForUser } from "@/lib/fleet";
+import { loadActiveLoadsByUserIds } from "@/lib/location-tracking";
+import { vehicleEmoji } from "@/lib/location-tracking-shared";
 
 /** Latest (+ optional trail) for one driver user. */
 export async function GET(
@@ -29,9 +31,22 @@ export async function GET(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const latest = await prisma.driverLocationLatest.findUnique({
-    where: { userId },
-  });
+  const [latest, driver, activeLoads] = await Promise.all([
+    prisma.driverLocationLatest.findUnique({ where: { userId } }),
+    prisma.driver.findFirst({
+      where: { userId },
+      select: {
+        id: true,
+        fullName: true,
+        phone: true,
+        company: { select: { companyName: true } },
+        vehicle: {
+          select: { label: true, plateNumber: true, vehicleClass: true },
+        },
+      },
+    }),
+    loadActiveLoadsByUserIds([userId]),
+  ]);
 
   let points: Array<{
     lat: number;
@@ -61,6 +76,9 @@ export async function GET(
     }));
   }
 
+  const activeLoad = activeLoads.get(userId) ?? null;
+  const vehicleClass = driver?.vehicle?.vehicleClass ?? null;
+
   return NextResponse.json({
     latest: latest
       ? {
@@ -74,6 +92,16 @@ export async function GET(
         }
       : null,
     points,
+    tracker: {
+      fullName: driver?.fullName ?? null,
+      companyName: driver?.company?.companyName ?? null,
+      phone: driver?.phone ?? null,
+      vehicleLabel: driver?.vehicle?.label ?? null,
+      vehiclePlate: driver?.vehicle?.plateNumber ?? null,
+      vehicleClass,
+      emoji: vehicleEmoji(vehicleClass),
+      activeLoad,
+    },
   });
 }
 

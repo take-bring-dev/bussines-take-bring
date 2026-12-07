@@ -16,6 +16,12 @@ export async function POST(
     return NextResponse.json({ error: "Unauthorized" }, { status: auth.status });
   }
 
+  const { assertKycApproved } = await import("@/lib/kyc");
+  const kyc = await assertKycApproved(auth.user);
+  if (!kyc.ok) {
+    return NextResponse.json({ error: kyc.error }, { status: kyc.status });
+  }
+
   const { id: loadId } = await context.params;
   const body = await request.json();
   const price = Number(body.proposedPrice);

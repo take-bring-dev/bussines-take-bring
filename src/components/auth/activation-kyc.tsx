@@ -61,7 +61,7 @@ export function ActivationKyc({
 
       <main className="relative flex flex-1 flex-col items-center overflow-hidden px-4 pb-10 pt-24 lg:px-8">
         <div
-          className="pointer-events-none absolute -top-40 left-1/2 h-[480px] w-[720px] -translate-x-1/2 bg-gradient-to-b from-[#ABC629]/20 via-surface-container/30 to-transparent opacity-60 blur-3xl"
+          className="pointer-events-none absolute -top-40 left-1/2 h-[480px] w-[720px] -translate-x-1/2 bg-gradient-to-b from-[#1BB85A]/20 via-surface-container/30 to-transparent opacity-60 blur-3xl"
           aria-hidden
         />
 
@@ -114,7 +114,7 @@ export function ActivationKyc({
 
         {/* Status card */}
         <div className="relative z-10 w-full max-w-[620px] overflow-hidden rounded-[8px] bg-card p-4 shadow-md sm:p-6">
-          <div className="absolute left-0 right-0 top-0 h-1.5 bg-gradient-to-r from-[#ABC629] via-brand-dark to-[#D5E97D]" />
+          <div className="absolute left-0 right-0 top-0 h-1.5 bg-gradient-to-r from-[#1BB85A] via-brand-dark to-[#A8E6C0]" />
 
           <div className="mb-4 flex flex-wrap items-center justify-between gap-1.5">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-surface-high px-2.5 py-1 text-[11px] font-semibold tracking-wide text-success">

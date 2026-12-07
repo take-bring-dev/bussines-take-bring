@@ -22,7 +22,6 @@ export const brand = {
     errorContainer: "#FFDAD6",
     success: "#2C6A3D",
     successContainer: "#D1E8D5",
-    // aliases used elsewhere
     primary: "#ABC629",
     primaryDark: "#556500",
     primaryLight: "#D3EF51",
