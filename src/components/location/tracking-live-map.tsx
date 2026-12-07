@@ -155,6 +155,17 @@ export function TrackingLiveMap({
 
       <LiveMap markers={markers} height={height} />
 
+      {!loading && locations.length === 0 ? (
+        <p className="rounded-lg border border-border bg-surface-low px-3 py-2 text-xs text-muted-foreground">
+          No live GPS points yet. On the driver phone, Traccar{" "}
+          <strong className="text-foreground">Server URL</strong> must be{" "}
+          <code className="text-foreground">
+            https://bussines-take-bring.vercel.app/api/location/ingest
+          </code>{" "}
+          (not localhost) and the service must be running.
+        </p>
+      ) : null}
+
       {locations.length > 0 ? (
         <ul className="divide-y divide-border rounded-xl border border-border bg-card text-sm">
           {locations.map((l) => {

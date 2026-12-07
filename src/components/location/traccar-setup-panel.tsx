@@ -42,6 +42,12 @@ export function TraccarSetupPanel({
 
   return (
     <div className="space-y-3">
+      <p className="rounded-md border border-border bg-surface-low px-2.5 py-2 text-[11px] text-muted-foreground">
+        Phone must use a <strong className="text-foreground">public</strong>{" "}
+        Server URL (production), not localhost — otherwise shipper/admin maps
+        stay empty.
+      </p>
+
       <Button
         type="button"
         className="h-12 w-full gap-2 bg-[#ABC629] text-sm font-bold text-[#151E10] hover:bg-[#8FA622]"

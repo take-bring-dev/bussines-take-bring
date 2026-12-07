@@ -15,9 +15,28 @@ export function appOrigin() {
   return "http://localhost:3001";
 }
 
+/**
+ * Origin phones can actually reach for Traccar.
+ * Never hand localhost to Traccar Client — phones cannot post to the laptop.
+ */
+export function publicIngestOrigin() {
+  const explicit = process.env.TRACCAR_PUBLIC_ORIGIN?.replace(/\/+$/, "");
+  if (explicit) return explicit;
+
+  const fromEnv = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "");
+  if (fromEnv && !/localhost|127\.0\.0\.1/i.test(fromEnv)) return fromEnv;
+
+  if (process.env.VERCEL_URL) {
+    return `https://${process.env.VERCEL_URL.replace(/\/+$/, "")}`;
+  }
+
+  // Known production host for this project (phone GPS must hit a public HTTPS API)
+  return "https://bussines-take-bring.vercel.app";
+}
+
 /** OsmAnd / Traccar Client URL (device id = ingest token). */
 export function traccarIngestUrl(_token?: string) {
-  return `${appOrigin()}/api/location/ingest`;
+  return `${publicIngestOrigin()}/api/location/ingest`;
 }
 
 /** GPS Logger “custom URL” template (token fixed in query). */
@@ -170,6 +189,19 @@ export async function ingestWithToken(parsed: ParsedIngest) {
     };
   }
 
+  // Attach active ASSIGNED / IN_TRANSIT load so trail + hover bind to the job
+  let loadId: string | null = null;
+  const activeApp = await prisma.loadApplication.findFirst({
+    where: {
+      status: "ACCEPTED",
+      OR: [{ driverId: driver.id }, { applicantUserId: driver.userId }],
+      load: { status: { in: ["ASSIGNED", "IN_TRANSIT"] } },
+    },
+    select: { loadId: true },
+    orderBy: { updatedAt: "desc" },
+  });
+  loadId = activeApp?.loadId ?? null;
+
   await recordDriverLocation(driver.userId, {
     lat: parsed.lat,
     lng: parsed.lng,
@@ -179,6 +211,7 @@ export async function ingestWithToken(parsed: ParsedIngest) {
     altitudeM: parsed.altitudeM,
     source: parsed.source,
     recordedAt: parsed.recordedAt,
+    loadId,
   });
 
   return { ok: true as const, driverId: driver.id, userId: driver.userId };

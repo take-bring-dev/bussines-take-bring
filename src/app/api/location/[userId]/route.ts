@@ -56,18 +56,26 @@ export async function GET(
   }> = [];
 
   if (trail) {
-    const rows = await prisma.driverLocationPoint.findMany({
+    // Prefer points tagged to this load; if none (older pings), fall back to all recent
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    let rows = await prisma.driverLocationPoint.findMany({
       where: {
         userId,
         ...(loadId ? { loadId } : {}),
-        recordedAt: {
-          gte: new Date(Date.now() - 24 * 60 * 60 * 1000),
-        },
+        recordedAt: { gte: since },
       },
       orderBy: { recordedAt: "asc" },
       take: 500,
       select: { lat: true, lng: true, recordedAt: true, source: true },
     });
+    if (loadId && rows.length === 0) {
+      rows = await prisma.driverLocationPoint.findMany({
+        where: { userId, recordedAt: { gte: since } },
+        orderBy: { recordedAt: "asc" },
+        take: 500,
+        select: { lat: true, lng: true, recordedAt: true, source: true },
+      });
+    }
     points = rows.map((p) => ({
       lat: p.lat,
       lng: p.lng,
