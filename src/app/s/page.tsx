@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import {
   ArrowRight,
   CheckCircle2,
-  Gavel,
   Headset,
   Lock,
   Navigation,
@@ -12,7 +11,6 @@ import {
   Ruler,
   Search,
   ShieldCheck,
-  Timer,
   Truck,
   Wallet,
 } from "lucide-react";
@@ -21,7 +19,7 @@ import { getSessionUser } from "@/lib/auth/session";
 import { formatMoney, formatStatus } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const OPEN_STATUSES = ["PUBLISHED", "RECEIVING_OFFERS", "DRAFT"] as const;
+const OPEN_STATUSES = ["PUBLISHED", "RECEIVING_OFFERS", "DRAFT", "PENDING_ADMIN"] as const;
 const ACTIVE_BOARD = [
   "PUBLISHED",
   "RECEIVING_OFFERS",
@@ -47,7 +45,7 @@ function formatPickup(date: Date) {
   });
 }
 
-function statusChip(status: string, offers: number) {
+function statusChip(status: string) {
   if (status === "IN_TRANSIT") {
     return {
       label: "IN TRANSIT (GPS LIVE)",
@@ -64,9 +62,9 @@ function statusChip(status: string, offers: number) {
       tone: "muted" as const,
     };
   }
-  if (status === "RECEIVING_OFFERS" || offers > 0) {
+  if (status === "PUBLISHED" || status === "RECEIVING_OFFERS") {
     return {
-      label: `RECEIVING OFFERS (${offers})`,
+      label: "ON MARKET · ADMIN REVIEWING",
       className: "bg-surface-container text-primary",
       pulse: true,
       tone: "live" as const,
@@ -86,115 +84,61 @@ export default async function ShipperHomePage() {
   if (user.role !== "SHIPPER" && user.role !== "SUPER_ADMIN") redirect("/login");
 
   const since30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-  const since30m = new Date(Date.now() - 30 * 60 * 1000);
 
-  const [
-    profile,
-    openLoads,
-    awaitingFirstBid,
-    pendingOffers,
-    recentBids30m,
-    awarded30d,
-    awardedApps,
-    loads,
-    recentBids,
-  ] = await Promise.all([
-    prisma.shipperProfile.findUnique({ where: { userId: user.id } }),
-    prisma.load.count({
-      where: {
-        shipperId: user.id,
-        status: { in: [...OPEN_STATUSES] },
-      },
-    }),
-    prisma.load.count({
-      where: {
-        shipperId: user.id,
-        status: { in: ["PUBLISHED", "RECEIVING_OFFERS"] },
-        applications: { none: {} },
-      },
-    }),
-    prisma.loadApplication.count({
-      where: { status: "PENDING", load: { shipperId: user.id } },
-    }),
-    prisma.loadApplication.count({
-      where: {
-        status: "PENDING",
-        createdAt: { gte: since30m },
-        load: { shipperId: user.id },
-      },
-    }),
-    prisma.load.count({
-      where: {
-        shipperId: user.id,
-        status: { in: ["ASSIGNED", "IN_TRANSIT", "DELIVERED"] },
-        assignedAt: { gte: since30d },
-      },
-    }),
-    prisma.loadApplication.findMany({
-      where: {
-        status: "ACCEPTED",
-        updatedAt: { gte: since30d },
-        load: { shipperId: user.id },
-      },
-      select: { proposedPrice: true },
-    }),
-    prisma.load.findMany({
-      where: {
-        shipperId: user.id,
-        status: { in: [...ACTIVE_BOARD] },
-      },
-      orderBy: { createdAt: "desc" },
-      take: 7,
-      include: {
-        _count: { select: { applications: true } },
-        applications: {
-          where: { status: { in: ["PENDING", "ACCEPTED"] } },
-          orderBy: [{ status: "asc" }, { proposedPrice: "asc" }],
-          take: 3,
-          include: {
-            applicant: { select: { name: true, email: true } },
+  const [profile, openLoads, awarded30d, loads, recentAwards] =
+    await Promise.all([
+      prisma.shipperProfile.findUnique({ where: { userId: user.id } }),
+      prisma.load.count({
+        where: {
+          shipperId: user.id,
+          status: { in: [...OPEN_STATUSES] },
+        },
+      }),
+      prisma.load.count({
+        where: {
+          shipperId: user.id,
+          status: { in: ["ASSIGNED", "IN_TRANSIT", "DELIVERED"] },
+          assignedAt: { gte: since30d },
+        },
+      }),
+      prisma.load.findMany({
+        where: {
+          shipperId: user.id,
+          status: { in: [...ACTIVE_BOARD] },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 7,
+        include: {
+          applications: {
+            where: { status: "ACCEPTED" },
+            take: 1,
+            select: {
+              applicant: { select: { name: true } },
+            },
           },
         },
-      },
-    }),
-    prisma.loadApplication.findMany({
-      where: { load: { shipperId: user.id } },
-      orderBy: { createdAt: "desc" },
-      take: 6,
-      include: {
-        applicant: { select: { name: true, email: true } },
-        load: { select: { id: true, reference: true, status: true } },
-      },
-    }),
-  ]);
+      }),
+      prisma.loadApplication.findMany({
+        where: {
+          status: "ACCEPTED",
+          load: { shipperId: user.id },
+        },
+        orderBy: { updatedAt: "desc" },
+        take: 6,
+        select: {
+          id: true,
+          updatedAt: true,
+          applicant: { select: { name: true } },
+          load: { select: { id: true, reference: true, status: true } },
+        },
+      }),
+    ]);
 
-  const freightVolume = awardedApps.reduce(
-    (sum, a) => sum + Number(a.proposedPrice),
-    0,
-  );
-
-  const receivingOffers = loads.filter(
-    (l) =>
-      l.status === "RECEIVING_OFFERS" ||
-      (l._count.applications > 0 &&
-        ["PUBLISHED", "RECEIVING_OFFERS"].includes(l.status)),
+  const onMarket = loads.filter((l) =>
+    ["PUBLISHED", "RECEIVING_OFFERS"].includes(l.status),
   ).length;
   const assignedCount = loads.filter((l) => l.status === "ASSIGNED").length;
   const inTransitCount = loads.filter((l) => l.status === "IN_TRANSIT").length;
-
-  const responseSamples = recentBids
-    .filter((b) => b.load)
-    .slice(0, 20);
-  // Approximate avg response from recent bid ages when published data sparse
-  const avgResponseMin =
-    responseSamples.length > 0
-      ? Math.round(
-          responseSamples.reduce(
-            (s, b) => s + (Date.now() - b.createdAt.getTime()) / 60_000,
-            0,
-          ) / responseSamples.length,
-        )
-      : null;
 
   const hq = profile?.billingCity
     ? `${profile.billingCity} HQ`
@@ -206,7 +150,6 @@ export default async function ShipperHomePage() {
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col px-4 py-4 md:px-6 lg:px-8">
-      {/* Title row */}
       <div className="flex flex-col justify-between gap-4 pb-6 md:flex-row md:items-end">
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-1.5 text-[11px] font-medium tracking-wider text-primary uppercase">
@@ -217,8 +160,8 @@ export default async function ShipperHomePage() {
             Shipper overview
           </h1>
           <p className="max-w-2xl text-sm text-muted-foreground md:text-base">
-            Live EU spot freight corridors, incoming carrier quotations, and
-            dispatch clearance.
+            Track the loads you create and the carriers awarded by platform
+            admin.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -238,7 +181,6 @@ export default async function ShipperHomePage() {
         </div>
       </div>
 
-      {/* KPI bar */}
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="flex flex-col justify-between rounded-lg bg-card p-4 shadow-sm">
           <div className="mb-1.5 flex items-center justify-between text-muted-foreground">
@@ -256,9 +198,7 @@ export default async function ShipperHomePage() {
             </span>
           </div>
           <div className="flex items-center justify-between pt-1.5 text-muted-foreground">
-            <span className="text-xs">
-              {awaitingFirstBid} awaiting first carrier bid
-            </span>
+            <span className="text-xs">Awaiting admin award</span>
             <Truck className="size-[18px] text-primary" />
           </div>
         </div>
@@ -266,28 +206,20 @@ export default async function ShipperHomePage() {
         <div className="flex flex-col justify-between rounded-lg bg-card p-4 shadow-sm">
           <div className="mb-1.5 flex items-center justify-between text-muted-foreground">
             <span className="text-[11px] font-semibold tracking-wider uppercase">
-              Receiving offers
+              On market
             </span>
-            {recentBids30m > 0 ? (
-              <span className="rounded-lg bg-success-container/40 px-2 py-0.5 text-[11px] font-semibold text-success">
-                +{recentBids30m} in last 30m
-              </span>
-            ) : (
-              <span className="rounded-lg bg-surface-container px-2 py-0.5 text-[11px]">
-                Live feed
-              </span>
-            )}
+            <span className="rounded-lg bg-surface-container px-2 py-0.5 text-[11px]">
+              Live board
+            </span>
           </div>
           <div className="my-1.5">
             <span className="text-2xl font-semibold tracking-tight md:text-[32px] md:leading-10">
-              {pendingOffers} Bids Active
+              {onMarket} Active tenders
             </span>
           </div>
           <div className="flex items-center justify-between pt-1.5 text-muted-foreground">
-            <span className="text-xs">
-              Across {receivingOffers || openLoads} active freight tenders
-            </span>
-            <Gavel className="size-[18px] text-primary" />
+            <span className="text-xs">Visible to verified carriers</span>
+            <Radio className="size-[18px] text-primary" />
           </div>
         </div>
 
@@ -306,9 +238,7 @@ export default async function ShipperHomePage() {
             </span>
           </div>
           <div className="flex items-center justify-between pt-1.5 text-muted-foreground">
-            <span className="text-xs">
-              {formatMoney(freightVolume)} total freight volume
-            </span>
+            <span className="text-xs">Platform-mediated awards</span>
             <Wallet className="size-[18px] text-primary" />
           </div>
         </div>
@@ -316,37 +246,35 @@ export default async function ShipperHomePage() {
         <div className="flex flex-col justify-between rounded-lg bg-card p-4 shadow-sm">
           <div className="mb-1.5 flex items-center justify-between text-muted-foreground">
             <span className="text-[11px] font-semibold tracking-wider uppercase">
-              Avg bid response time
+              In transit now
             </span>
             <span className="rounded-lg bg-surface-container px-2 py-0.5 text-[11px] font-medium text-primary">
-              SLA: &lt;45m
+              GPS
             </span>
           </div>
           <div className="my-1.5">
             <span className="text-2xl font-semibold tracking-tight md:text-[32px] md:leading-10">
-              {avgResponseMin != null ? `${Math.min(avgResponseMin, 999)} min` : "—"}
+              {inTransitCount}
             </span>
           </div>
           <div className="flex items-center justify-between pt-1.5 text-muted-foreground">
             <span className="truncate text-xs">
-              Based on recent incoming bids
+              {assignedCount} assigned · awaiting pickup
             </span>
-            <Timer className="size-[18px] text-primary" />
+            <Navigation className="size-[18px] text-primary" />
           </div>
         </div>
       </div>
 
-      {/* Main 8 + 4 */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <div className="flex flex-col gap-4 lg:col-span-8">
-          {/* Search / sort */}
           <div className="flex flex-col items-stretch justify-between gap-2 rounded-lg bg-surface-low p-2 sm:flex-row sm:items-center">
             <div className="relative flex-1">
               <Search className="absolute top-1/2 left-3 size-[18px] -translate-y-1/2 text-muted-foreground" />
               <input
                 readOnly
                 className="h-10 w-full rounded-lg bg-card pr-3 pl-9 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none"
-                placeholder="Search REF, city, carrier, trailer type..."
+                placeholder="Search REF, city, trailer type..."
                 aria-label="Search loads"
               />
             </div>
@@ -355,16 +283,15 @@ export default async function ShipperHomePage() {
                 Sort:
               </span>
               <span className="inline-flex h-10 items-center gap-1 rounded-lg bg-card px-2 text-xs font-medium shadow-sm">
-                Lowest bid / urgent departure
+                Latest activity
               </span>
             </div>
           </div>
 
-          {/* Filter chips */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-muted-foreground">
             {[
               { label: "All loads", count: loads.length, active: true },
-              { label: "Receiving offers", count: receivingOffers, active: false },
+              { label: "On market", count: onMarket, active: false },
               { label: "Assigned", count: assignedCount, active: false },
               { label: "In Transit", count: inTransitCount, active: false },
             ].map((chip) => (
@@ -381,11 +308,7 @@ export default async function ShipperHomePage() {
                 <span
                   className={cn(
                     "rounded-lg px-1.5 py-0.5",
-                    chip.active
-                      ? "bg-card text-foreground"
-                      : chip.label === "Receiving offers" && chip.count > 0
-                        ? "bg-primary-container font-semibold text-on-primary-container"
-                        : "bg-card",
+                    chip.active ? "bg-card text-foreground" : "bg-card",
                   )}
                 >
                   {chip.count}
@@ -394,13 +317,12 @@ export default async function ShipperHomePage() {
             ))}
           </div>
 
-          {/* Load cards */}
           <div className="flex flex-col gap-2">
             {!shown.length ? (
               <div className="rounded-lg bg-card p-8 text-center shadow-sm">
                 <p className="text-sm font-semibold">No active spot shipments</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Publish a load to start receiving carrier bids.
+                  Publish a load — platform admin will award a carrier.
                 </p>
                 <Link
                   href="/s/loads/new"
@@ -415,22 +337,14 @@ export default async function ShipperHomePage() {
             {shown.map((load) => {
               const ref =
                 load.reference || `TB-${load.id.slice(0, 8).toUpperCase()}`;
-              const offers = load._count.applications;
-              const chip = statusChip(load.status, offers);
-              const accepted = load.applications.find((a) => a.status === "ACCEPTED");
-              const lowest =
-                accepted ??
-                [...load.applications]
-                  .filter((a) => a.status === "PENDING")
-                  .sort(
-                    (a, b) =>
-                      Number(a.proposedPrice) - Number(b.proposedPrice),
-                  )[0];
+              const chip = statusChip(load.status);
+              const accepted = load.applications[0] ?? null;
               const isLive =
                 load.status === "RECEIVING_OFFERS" ||
                 load.status === "PUBLISHED";
               const isAssigned = load.status === "ASSIGNED";
               const isTransit = load.status === "IN_TRANSIT";
+              const carrierName = accepted?.applicant.name?.trim() || null;
 
               return (
                 <div
@@ -442,7 +356,10 @@ export default async function ShipperHomePage() {
                       <span className="rounded-lg bg-surface-high px-2 py-0.5 text-xs font-semibold">
                         {ref}
                       </span>
-                      <span className="text-xs text-muted-foreground">
+                      <span
+                        className="text-xs text-muted-foreground"
+                        suppressHydrationWarning
+                      >
                         • Created {timeAgo(load.createdAt)} •{" "}
                         {formatStatus(load.requiredVehicleClass)}
                         {load.palletCount
@@ -538,29 +455,15 @@ export default async function ShipperHomePage() {
                             </span>
                           </>
                         ) : null}
-                        {isAssigned ? (
+                        {isAssigned || isTransit ? (
                           <>
                             <span className="font-medium text-foreground">
-                              Assigned
-                              {lowest?.applicant.name
-                                ? `: ${lowest.applicant.name}`
-                                : ""}
+                              Awarded
+                              {carrierName ? `: ${carrierName}` : ""}
                             </span>
                             <span>•</span>
                             <span className="flex items-center gap-0.5 font-semibold text-success">
-                              Escrow ready
-                            </span>
-                          </>
-                        ) : null}
-                        {isTransit ? (
-                          <>
-                            <span className="flex items-center gap-1 font-medium text-success">
-                              <Navigation className="size-4" />
-                              On schedule
-                            </span>
-                            <span>•</span>
-                            <span>
-                              ETA: {formatPickup(load.deliveryWindowEnd)}
+                              Settle offline
                             </span>
                           </>
                         ) : null}
@@ -571,47 +474,35 @@ export default async function ShipperHomePage() {
                       {isLive ? (
                         <>
                           <div className="text-[11px] tracking-wider text-muted-foreground uppercase">
-                            Current lowest bid
+                            Your target
                           </div>
                           <div className="text-xl font-semibold tracking-tight md:text-2xl">
-                            {lowest
-                              ? formatMoney(lowest.proposedPrice)
+                            {load.suggestedBudgetEur
+                              ? formatMoney(load.suggestedBudgetEur)
                               : "—"}
                           </div>
-                          <div className="mb-1.5 text-[11px] font-medium text-success">
-                            {offers > 0
-                              ? `${offers} verified carrier bid${offers === 1 ? "" : "s"}`
-                              : "Awaiting first bid"}
+                          <div className="mb-1.5 text-[11px] font-medium text-muted-foreground">
+                            Admin awards the carrier
                           </div>
-                          <div className="mt-1 flex w-full items-center justify-end gap-1.5">
-                            <Link
-                              href={`/s/loads/${load.id}`}
-                              className="inline-flex h-9 items-center rounded-lg bg-surface-container px-2 text-xs font-medium transition-colors hover:bg-surface-high"
-                            >
-                              Details
-                            </Link>
-                            <Link
-                              href={`/s/loads/${load.id}`}
-                              className="inline-flex h-9 items-center gap-1 rounded-lg bg-primary-container px-3 text-xs font-semibold text-on-primary-container shadow-sm transition-all hover:bg-brand-light"
-                            >
-                              Review & Award{offers > 0 ? ` (${offers})` : ""}
-                              <ArrowRight className="size-4" />
-                            </Link>
-                          </div>
+                          <Link
+                            href={`/s/loads/${load.id}`}
+                            className="mt-1 inline-flex h-9 items-center gap-1 rounded-lg bg-primary-container px-3 text-xs font-semibold text-on-primary-container shadow-sm transition-all hover:bg-brand-light"
+                          >
+                            View load
+                            <ArrowRight className="size-4" />
+                          </Link>
                         </>
                       ) : null}
 
                       {isAssigned || isTransit ? (
                         <>
                           <div className="text-[11px] tracking-wider text-muted-foreground uppercase">
-                            {isTransit ? "Contract Total" : "Agreed Contract Price"}
+                            Your target
                           </div>
                           <div className="text-xl font-semibold tracking-tight md:text-2xl">
-                            {lowest
-                              ? formatMoney(lowest.proposedPrice)
-                              : load.suggestedBudgetEur
-                                ? formatMoney(load.suggestedBudgetEur)
-                                : "—"}
+                            {load.suggestedBudgetEur
+                              ? formatMoney(load.suggestedBudgetEur)
+                              : "—"}
                           </div>
                           <div
                             className={cn(
@@ -623,7 +514,9 @@ export default async function ShipperHomePage() {
                           >
                             {isTransit
                               ? "GPS tracking active"
-                              : "Escrow funded & secured"}
+                              : carrierName
+                                ? `Awarded: ${carrierName}`
+                                : "Contract awarded · admin settles offline"}
                           </div>
                           <Link
                             href={`/s/loads/${load.id}`}
@@ -660,97 +553,52 @@ export default async function ShipperHomePage() {
           </div>
         </div>
 
-        {/* Right rail */}
         <div className="flex flex-col gap-4 lg:col-span-4">
           <div className="rounded-lg bg-card p-4 shadow-sm">
             <div className="flex items-center justify-between pb-2">
               <div className="flex items-center gap-1.5">
-                <Radio className="size-5 text-primary" />
-                <h2 className="text-base font-semibold">Live incoming bids</h2>
+                <CheckCircle2 className="size-5 text-success" />
+                <h2 className="text-base font-semibold">Recent awards</h2>
               </div>
-              <span
-                className="size-2.5 animate-ping rounded-full bg-primary-container"
-                title="Live feed"
-              />
             </div>
 
             <div className="mt-1.5 flex flex-col gap-2">
-              {!recentBids.length ? (
+              {!recentAwards.length ? (
                 <p className="rounded-lg bg-surface-low p-3 text-xs text-muted-foreground">
-                  New carrier bids appear here as soon as they land.
+                  When admin awards a carrier, it shows up here.
                 </p>
               ) : null}
 
-              {recentBids.map((bid) => {
-                const name =
-                  bid.applicant.name ||
-                  bid.applicant.email.split("@")[0] ||
-                  "Carrier";
+              {recentAwards.map((award) => {
+                const name = award.applicant.name?.trim() || "Verified carrier";
                 const ref =
-                  bid.load.reference ||
-                  `TB-${bid.load.id.slice(0, 8).toUpperCase()}`;
-                const accepted = bid.status === "ACCEPTED";
+                  award.load.reference ||
+                  `TB-${award.load.id.slice(0, 8).toUpperCase()}`;
 
                 return (
                   <div
-                    key={bid.id}
+                    key={award.id}
                     className="flex flex-col gap-1.5 rounded-lg bg-surface-low p-2"
                   >
                     <div className="flex items-center justify-between text-[11px]">
-                      <span
-                        className={cn(
-                          "font-semibold",
-                          accepted && "flex items-center gap-1 text-success",
-                        )}
-                      >
-                        {accepted ? (
-                          <>
-                            <CheckCircle2 className="size-4" />
-                            Award confirmed
-                          </>
-                        ) : (
-                          `New bid on ${ref}`
-                        )}
+                      <span className="flex items-center gap-1 font-semibold text-success">
+                        <CheckCircle2 className="size-4" />
+                        Award confirmed
                       </span>
                       <span className="text-muted-foreground">
-                        {timeAgo(bid.createdAt)}
+                        {timeAgo(award.updatedAt)}
                       </span>
                     </div>
                     <p className="text-xs text-foreground">
-                      {accepted ? (
-                        <>
-                          Carrier confirmed for{" "}
-                          <strong className="font-medium">{ref}</strong>.
-                        </>
-                      ) : (
-                        <>
-                          <strong className="font-medium">{name}</strong> offered{" "}
-                          <span className="font-semibold text-success">
-                            {formatMoney(bid.proposedPrice)}
-                          </span>
-                          {bid.message ? (
-                            <span className="text-muted-foreground">
-                              {" "}
-                              — {bid.message.slice(0, 60)}
-                              {bid.message.length > 60 ? "…" : ""}
-                            </span>
-                          ) : null}
-                        </>
-                      )}
+                      <strong className="font-medium">{name}</strong> awarded on{" "}
+                      <strong className="font-medium">{ref}</strong>
                     </p>
-                    {!accepted && bid.status === "PENDING" ? (
-                      <div className="mt-1 flex items-center justify-between pt-1">
-                        <span className="text-[11px] text-muted-foreground">
-                          Pending review
-                        </span>
-                        <Link
-                          href={`/s/loads/${bid.load.id}`}
-                          className="h-7 rounded-lg bg-primary-container px-2 text-[11px] font-semibold leading-7 text-on-primary-container shadow-sm transition-colors hover:bg-brand-light"
-                        >
-                          Quick accept
-                        </Link>
-                      </div>
-                    ) : null}
+                    <Link
+                      href={`/s/loads/${award.load.id}`}
+                      className="mt-1 h-7 self-end rounded-lg bg-primary-container px-2 text-[11px] font-semibold leading-7 text-on-primary-container shadow-sm transition-colors hover:bg-brand-light"
+                    >
+                      View load
+                    </Link>
                   </div>
                 );
               })}
@@ -760,21 +608,20 @@ export default async function ShipperHomePage() {
           <div className="flex flex-col gap-1.5 rounded-lg bg-surface-container p-4 shadow-sm">
             <div className="flex items-center gap-1.5 text-foreground">
               <Lock className="size-[22px] text-primary" />
-              <h3 className="text-sm font-semibold">Escrow Protected Payouts</h3>
+              <h3 className="text-sm font-semibold">Offline settlement</h3>
             </div>
             <p className="text-xs text-muted-foreground">
-              All awarded freight transactions are backed by Take & Bring
-              14-day clearing escrow. Automatic EU VAT reverse-charge and CMR
-              compliance validation guaranteed.
+              Carrier bids stay with Take & Bring admin. After award, collection
+              and payout are handled offline.
             </p>
             <div className="flex items-center gap-2 pt-1.5 text-[11px] text-muted-foreground">
               <span className="flex items-center gap-1">
                 <span className="size-1.5 rounded-full bg-success" />
-                BaFin Regulated
+                Admin-mediated award
               </span>
               <span className="flex items-center gap-1">
                 <span className="size-1.5 rounded-full bg-success" />
-                Zero Carrier Counterparty Risk
+                AR / AP outside the app
               </span>
             </div>
           </div>

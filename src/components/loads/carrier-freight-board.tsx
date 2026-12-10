@@ -16,7 +16,7 @@ import {
   Zap,
 } from "lucide-react";
 import { ApplyButton } from "@/components/loads/apply-button";
-import { formatMoney, formatStatus } from "@/lib/format";
+import { formatStatus } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export type CarrierBoardLoad = {
@@ -26,15 +26,11 @@ export type CarrierBoardLoad = {
   pickupCity: string;
   pickupZip: string;
   pickupCountry: string;
-  pickupCompany: string | null;
-  pickupStreet: string;
   pickupWindowStart: string;
   pickupWindowEnd: string;
   deliveryCity: string;
   deliveryZip: string;
   deliveryCountry: string;
-  deliveryCompany: string | null;
-  deliveryStreet: string;
   deliveryWindowStart: string;
   deliveryWindowEnd: string;
   cargoDescription: string;
@@ -42,11 +38,8 @@ export type CarrierBoardLoad = {
   palletCount: number | null;
   hazardous: boolean;
   requiredVehicleClass: string;
-  suggestedBudgetEur: string | null;
   createdAt: string;
   offerCount: number;
-  lowestBid: number | null;
-  shipperName: string | null;
   alreadyApplied: boolean;
 };
 
@@ -101,7 +94,6 @@ export function CarrierFreightBoard({
           l.pickupZip,
           l.deliveryZip,
           l.cargoDescription,
-          l.shipperName,
         ]
           .filter(Boolean)
           .join(" ")
@@ -256,12 +248,10 @@ export function CarrierFreightBoard({
                     <span className="rounded bg-surface-high px-2 py-0.5 text-[11px] font-semibold">
                       {formatStatus(load.requiredVehicleClass)}
                     </span>
-                    {load.shipperName ? (
-                      <span className="inline-flex items-center gap-1 rounded bg-success-container/50 px-2 py-0.5 text-[11px] font-semibold text-success">
-                        <Building2 className="size-3.5" />
-                        {load.shipperName}
-                      </span>
-                    ) : null}
+                    <span className="inline-flex items-center gap-1 rounded bg-surface-high px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+                      <Lock className="size-3.5" />
+                      Shipper private
+                    </span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     {urgent ? (
@@ -270,7 +260,10 @@ export function CarrierFreightBoard({
                         Urgent loading
                       </span>
                     ) : null}
-                    <span className="text-[11px] text-muted-foreground">
+                    <span
+                      className="text-[11px] text-muted-foreground"
+                      suppressHydrationWarning
+                    >
                       Posted {timeAgo(load.createdAt)}
                     </span>
                   </div>
@@ -290,10 +283,13 @@ export function CarrierFreightBoard({
                           {load.pickupCountry}-{load.pickupZip}
                         </span>
                       </div>
-                      <span className="text-sm font-medium">
-                        {load.pickupCompany || load.pickupStreet}
+                      <span className="text-sm font-medium text-muted-foreground">
+                        Exact site unlocks on award
                       </span>
-                      <span className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-primary">
+                      <span
+                        className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-primary"
+                        suppressHydrationWarning
+                      >
                         Pickup: {formatWhen(load.pickupWindowStart)}
                       </span>
                     </div>
@@ -332,10 +328,13 @@ export function CarrierFreightBoard({
                           {load.deliveryCountry}-{load.deliveryZip}
                         </span>
                       </div>
-                      <span className="text-sm font-medium">
-                        {load.deliveryCompany || load.deliveryStreet}
+                      <span className="text-sm font-medium text-muted-foreground">
+                        Exact site unlocks on award
                       </span>
-                      <span className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                      <span
+                        className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-muted-foreground"
+                        suppressHydrationWarning
+                      >
                         Delivery: {formatWhen(load.deliveryWindowEnd)}
                       </span>
                     </div>
@@ -413,11 +412,11 @@ export function CarrierFreightBoard({
                     />
                   )}
                   <Link
-                    href={`/c/loads`}
+                    href={`/c/loads/${load.id}`}
                     className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-card text-xs font-medium transition-colors hover:bg-surface-high"
                   >
                     <Eye className="size-[18px]" />
-                    View on board
+                    {load.alreadyApplied ? "View bid" : "View load"}
                   </Link>
                 </div>
               </div>
@@ -483,8 +482,8 @@ export function CarrierFreightBoard({
         {[
           {
             icon: Building2,
-            title: "BaFin Regulated Escrow",
-            body: "Shipper capital locked into segregated escrow on award. Discharge release on digital POD.",
+            title: "Admin-mediated settlement",
+            body: "After award, Take & Bring settles with shipper and carrier offline. Online escrow is paused.",
           },
           {
             icon: Shield,

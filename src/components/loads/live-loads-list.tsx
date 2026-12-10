@@ -29,7 +29,13 @@ type Mode = "shipper" | "carrier";
 export function LiveLoadsList({ mode }: { mode: Mode }) {
   const { data, updatedAt, loading, error } = useLivePoll<{ loads: LoadRow[] }>(
     "/api/loads",
-    { intervalMs: 7000 },
+    {
+      intervalMs: 30_000,
+      realtime: [
+        { table: "loads" },
+        { table: "load_applications" },
+      ],
+    },
   );
   const loads = data?.loads ?? [];
 
@@ -62,7 +68,7 @@ export function LiveLoadsList({ mode }: { mode: Mode }) {
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
             {mode === "shipper"
-              ? "Post a load — carriers apply with a price, you award one."
+              ? "Post a load — platform admin awards the carrier."
               : "New jobs appear here live when shippers publish."}
           </p>
           {mode === "shipper" ? (
@@ -114,17 +120,17 @@ export function LiveLoadsList({ mode }: { mode: Mode }) {
                   <div className="flex items-center justify-between rounded border border-border bg-surface-low p-2">
                     <div>
                       <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        Carrier offers
+                        Status
                       </p>
                       <p className="text-sm font-semibold">
-                        {offers} {offers === 1 ? "offer" : "offers"} received
+                        {formatStatus(l.status)}
                       </p>
                     </div>
                     <Link
                       href={`/s/loads/${l.id}`}
                       className="inline-flex min-h-11 items-center gap-1 rounded border border-border bg-primary-container px-3 text-sm font-semibold text-foreground hover:bg-secondary-container"
                     >
-                      {offers > 0 ? `Review ${offers} Offers` : "View"}
+                      View load
                       <ArrowRight className="size-4" />
                     </Link>
                   </div>

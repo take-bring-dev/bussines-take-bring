@@ -3,6 +3,7 @@ import {
   CarrierEarnings,
   type CarrierEarningRow,
 } from "@/components/billing/carrier-earnings";
+import { features } from "@/config/features";
 import { backfillMissingEscrows } from "@/lib/escrow";
 import { getSessionUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
@@ -15,6 +16,9 @@ const CARRIER_ROLES = [
 ] as const;
 
 export default async function CarrierEarningsPage() {
+  // Stripe/escrow UI paused — keep route file for later.
+  if (!features.paymentsEnabled) redirect("/c");
+
   const user = await getSessionUser();
   if (!user) redirect("/login?next=/c/earnings");
   if (!CARRIER_ROLES.includes(user.role as (typeof CARRIER_ROLES)[number])) {
@@ -35,7 +39,6 @@ export default async function CarrierEarningsPage() {
           status: true,
           pickupCity: true,
           deliveryCity: true,
-          shipper: { select: { name: true, email: true } },
         },
       },
     },
@@ -54,8 +57,7 @@ export default async function CarrierEarningsPage() {
       status: e.load.status,
       pickupCity: e.load.pickupCity,
       deliveryCity: e.load.deliveryCity,
-      shipperName:
-        e.load.shipper.name || e.load.shipper.email.split("@")[0] || null,
+      shipperName: null,
     },
   }));
 

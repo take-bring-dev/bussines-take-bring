@@ -31,12 +31,18 @@ export function AdminPublishButton({
     setLoading(true);
     try {
       const res = await fetch(`/api/loads/${loadId}/publish`, { method: "POST" });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        push(data.error || "Publish failed", "error");
+        push(
+          typeof data.error === "string" ? data.error : "Publish failed",
+          "error",
+        );
         return;
       }
       push("Load published to carrier board", "success");
+      // Clear busy state before refresh — refresh() can stall and leave
+      // the button stuck on "Publishing…".
+      setLoading(false);
       router.refresh();
     } catch {
       push("Network error", "error");

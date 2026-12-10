@@ -39,7 +39,6 @@ export type CarrierBidRow = {
     weightKg: number;
     cargoDescription: string;
     requiredVehicleClass: string;
-    shipperName: string | null;
   };
 };
 
@@ -200,9 +199,7 @@ export function CarrierMyBids({ bids }: { bids: CarrierBidRow[] }) {
                   </div>
 
                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                    {bid.load.shipperName ? (
-                      <span>Shipper: {bid.load.shipperName}</span>
-                    ) : null}
+                    <span>Shipper details private</span>
                     <span className="inline-flex items-center gap-1">
                       <MapPin className="size-3.5" />
                       Pickup {formatWindow(

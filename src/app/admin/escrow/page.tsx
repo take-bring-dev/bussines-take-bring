@@ -2,11 +2,15 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Wallet } from "lucide-react";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { features } from "@/config/features";
 import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth/session";
 import { formatMoney } from "@/lib/format";
 
 export default async function AdminEscrowPage() {
+  // Stripe/escrow UI paused — keep route file for later.
+  if (!features.paymentsEnabled) redirect("/admin");
+
   const user = await getSessionUser();
   if (!user || user.role !== "SUPER_ADMIN") redirect("/login");
 

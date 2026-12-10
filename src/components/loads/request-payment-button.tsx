@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Banknote, Loader2 } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
+import { features } from "@/config/features";
 import { cn } from "@/lib/utils";
 
 export function RequestPaymentButton({
@@ -19,6 +20,8 @@ export function RequestPaymentButton({
   const { push } = useToast();
   const [loading, setLoading] = useState(false);
 
+  // Payments/Stripe paused — keep component for later, hide CTA now.
+  if (!features.paymentsEnabled) return null;
   if (loadStatus !== "IN_TRANSIT") return null;
 
   async function request() {

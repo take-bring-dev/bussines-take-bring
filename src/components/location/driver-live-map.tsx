@@ -45,7 +45,15 @@ export function DriverLiveMap({
     return `/api/location/${userId}?${qs}`;
   }, [userId, loadId]);
 
-  const { data } = useLivePoll<LocResponse>(url, { intervalMs: 8000 });
+  const { data } = useLivePoll<LocResponse>(url, {
+    intervalMs: 15_000,
+    realtime: [
+      {
+        table: "driver_location_latest",
+        filter: `user_id=eq.${userId}`,
+      },
+    ],
+  });
 
   const markers = useMemo(() => {
     if (!data?.latest) return [];

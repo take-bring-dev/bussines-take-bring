@@ -32,10 +32,15 @@ export function LocationSearchMap({
     L: typeof import("leaflet");
   } | null>(null);
 
+  const [mounted, setMounted] = useState(false);
   const [query, setQuery] = useState(value?.label || "");
   const [hits, setHits] = useState<PlaceSearchHit[]>([]);
   const [searching, setSearching] = useState(false);
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (value?.label && value.label !== query) {
@@ -45,6 +50,7 @@ export function LocationSearchMap({
   }, [value?.id]);
 
   useEffect(() => {
+    if (!mounted) return;
     let cancelled = false;
     async function boot() {
       if (!containerRef.current || mapRef.current) return;
@@ -124,7 +130,7 @@ export function LocationSearchMap({
       mapRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mapId]);
+  }, [mapId, mounted]);
 
   useEffect(() => {
     const ctx = mapRef.current;
@@ -212,16 +218,25 @@ export function LocationSearchMap({
         ) : null}
       </div>
 
-      <div
-        ref={containerRef}
-        className="h-44 overflow-hidden rounded-lg border border-border bg-surface-low"
-      />
+      {mounted ? (
+        <div
+          ref={containerRef}
+          className="h-44 overflow-hidden rounded-lg border border-border bg-surface-low"
+        />
+      ) : (
+        <div className="flex h-44 items-center justify-center rounded-lg border border-border bg-surface-low text-[11px] text-muted-foreground">
+          Loading map…
+        </div>
+      )}
       <p className="text-[10px] text-muted-foreground">
         Search or click the map to set the exact point. Coordinates are saved
         with the load.
       </p>
       {value ? (
-        <p className="font-mono text-[10px] text-muted-foreground">
+        <p
+          className="font-mono text-[10px] text-muted-foreground"
+          suppressHydrationWarning
+        >
           {value.lat.toFixed(5)}, {value.lng.toFixed(5)} · {value.zip}{" "}
           {value.city}, {value.country}
         </p>

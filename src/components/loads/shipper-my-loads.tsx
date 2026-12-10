@@ -12,12 +12,10 @@ import {
   FileText,
   Gavel,
   LayoutList,
-  Lock,
   MapPin,
   Navigation,
   PlusCircle,
   Radio,
-  Route,
   Scale,
   Search,
   ShieldCheck,
@@ -52,15 +50,11 @@ export type ShipperLoadCard = {
   suggestedBudgetEur: string | null;
   createdAt: string;
   publishedAt: string | null;
-  offerCount: number;
-  lowestBid: number | null;
-  lowestBidder: string | null;
-  acceptedPrice: number | null;
   acceptedCarrier: string | null;
 };
 
-type FilterKey = "all" | "bidding" | "award" | "assigned" | "transit";
-type SortKey = "urgency" | "lowest" | "offers" | "created";
+type FilterKey = "all" | "market" | "assigned" | "transit";
+type SortKey = "urgency" | "created" | "target";
 
 function timeAgo(iso: string) {
   const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
@@ -80,20 +74,19 @@ function formatWhen(iso: string) {
   });
 }
 
-function isBidding(l: ShipperLoadCard) {
+function isOnMarket(l: ShipperLoadCard) {
   return (
     l.status === "PUBLISHED" ||
     l.status === "RECEIVING_OFFERS" ||
-    (l.offerCount > 0 && !["ASSIGNED", "IN_TRANSIT", "DELIVERED"].includes(l.status))
+    l.status === "DRAFT" ||
+    l.status === "PENDING_ADMIN"
   );
 }
 
 function matchesFilter(l: ShipperLoadCard, filter: FilterKey) {
   switch (filter) {
-    case "bidding":
-      return isBidding(l) && l.offerCount === 0;
-    case "award":
-      return isBidding(l) && l.offerCount > 0;
+    case "market":
+      return isOnMarket(l) && !l.acceptedCarrier;
     case "assigned":
       return l.status === "ASSIGNED" || l.status === "OFFER_SELECTED";
     case "transit":
@@ -120,17 +113,9 @@ function statusMeta(l: ShipperLoadCard) {
       live: false,
     };
   }
-  if (l.offerCount > 0) {
-    return {
-      label: `RECEIVING OFFERS (${l.offerCount} BIDS)`,
-      bar: "bg-primary-container",
-      chip: "bg-primary-container/30 text-on-primary-container",
-      live: true,
-    };
-  }
   if (l.status === "PUBLISHED" || l.status === "RECEIVING_OFFERS") {
     return {
-      label: "BROADCASTING TO CARRIERS",
+      label: "ON MARKET · ADMIN REVIEWING",
       bar: "bg-outline",
       chip: "bg-surface-high text-muted-foreground",
       live: true,
@@ -156,8 +141,7 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
   const counts = useMemo(() => {
     return {
       all: loads.length,
-      bidding: loads.filter((l) => matchesFilter(l, "bidding")).length,
-      award: loads.filter((l) => matchesFilter(l, "award")).length,
+      market: loads.filter((l) => matchesFilter(l, "market")).length,
       assigned: loads.filter((l) => matchesFilter(l, "assigned")).length,
       transit: loads.filter((l) => matchesFilter(l, "transit")).length,
     };
@@ -176,7 +160,6 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
           l.pickupZip,
           l.deliveryZip,
           l.cargoDescription,
-          l.lowestBidder,
           l.acceptedCarrier,
         ]
           .filter(Boolean)
@@ -186,16 +169,18 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
       });
     }
     rows = [...rows].sort((a, b) => {
-      if (sort === "lowest") {
-        const av = a.lowestBid ?? a.acceptedPrice ?? Number.POSITIVE_INFINITY;
-        const bv = b.lowestBid ?? b.acceptedPrice ?? Number.POSITIVE_INFINITY;
+      if (sort === "target") {
+        const av = a.suggestedBudgetEur
+          ? Number(a.suggestedBudgetEur)
+          : Number.POSITIVE_INFINITY;
+        const bv = b.suggestedBudgetEur
+          ? Number(b.suggestedBudgetEur)
+          : Number.POSITIVE_INFINITY;
         return av - bv;
       }
-      if (sort === "offers") return b.offerCount - a.offerCount;
       if (sort === "created") {
         return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
       }
-      // urgency: earliest pickup
       return (
         new Date(a.pickupWindowStart).getTime() -
         new Date(b.pickupWindowStart).getTime()
@@ -215,9 +200,8 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
       "pickup",
       "delivery",
       "weightKg",
-      "offers",
-      "lowestBid",
-      "acceptedPrice",
+      "acceptedCarrier",
+      "yourTarget",
     ];
     const lines = [
       header.join(","),
@@ -228,9 +212,8 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
           `${l.pickupCountry}-${l.pickupZip} ${l.pickupCity}`,
           `${l.deliveryCountry}-${l.deliveryZip} ${l.deliveryCity}`,
           l.weightKg,
-          l.offerCount,
-          l.lowestBid ?? "",
-          l.acceptedPrice ?? "",
+          l.acceptedCarrier ?? "",
+          l.suggestedBudgetEur ?? "",
         ]
           .map((v) => `"${String(v).replace(/"/g, '""')}"`)
           .join(","),
@@ -247,15 +230,13 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
 
   const pills: { key: FilterKey; label: string; count: number }[] = [
     { key: "all", label: "All Loads", count: counts.all },
-    { key: "bidding", label: "Open for Bidding", count: counts.bidding },
-    { key: "award", label: "Award Pending", count: counts.award },
+    { key: "market", label: "On Market", count: counts.market },
     { key: "assigned", label: "Assigned", count: counts.assigned },
     { key: "transit", label: "In Transit", count: counts.transit },
   ];
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Toolbar actions (export + publish live in page header too) */}
       <div className="flex flex-wrap items-center justify-end gap-2">
         <button
           type="button"
@@ -274,7 +255,6 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
         </Link>
       </div>
 
-      {/* Filter & search */}
       <div className="flex flex-col gap-4 rounded-lg bg-card p-4 shadow-sm">
         <div className="flex flex-col items-center justify-between gap-2 md:flex-row">
           <div className="relative w-full md:w-96">
@@ -330,8 +310,7 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
                 className="h-10 cursor-pointer rounded-lg bg-surface-low px-3 text-xs outline-none"
               >
                 <option value="urgency">Urgency / Earliest Pickup</option>
-                <option value="lowest">Lowest Bid Amount</option>
-                <option value="offers">Most Offers Pending</option>
+                <option value="target">Your Target Rate</option>
                 <option value="created">Recently Created</option>
               </select>
             </div>
@@ -371,7 +350,6 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
         </div>
       </div>
 
-      {/* Cards */}
       <div className={cn("flex flex-col gap-4", view === "dense" && "gap-2")}>
         {!pageRows.length ? (
           <div className="rounded-lg bg-card p-10 text-center shadow-sm">
@@ -400,9 +378,6 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
           const target = load.suggestedBudgetEur
             ? Number(load.suggestedBudgetEur)
             : null;
-          const bid = load.lowestBid;
-          const delta =
-            target != null && bid != null ? bid - target : null;
 
           return (
             <article
@@ -435,11 +410,6 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
                     )}
                     {meta.label}
                   </span>
-                  {isAssigned ? (
-                    <span className="flex items-center gap-1 text-[11px] font-semibold text-success">
-                      <Lock className="size-3.5" /> Escrow Secured
-                    </span>
-                  ) : null}
                   <span className="ml-auto text-[11px] text-muted-foreground">
                     Created {timeAgo(load.createdAt)}
                   </span>
@@ -527,95 +497,43 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
                     <ShieldCheck className="size-4" />
                     ADR: {load.hazardous ? "Yes" : "None"}
                   </span>
-                  {isAssigned ? (
+                  {load.acceptedCarrier ? (
                     <span className="flex items-center gap-1 font-semibold text-foreground">
                       <CheckCircle2 className="size-4 text-success" />
-                      {load.acceptedCarrier
-                        ? `Assigned: ${load.acceptedCarrier}`
-                        : "e-CMR ready"}
-                    </span>
-                  ) : null}
-                  {isOpen && load.offerCount === 0 ? (
-                    <span className="flex items-center gap-1">
-                      <Route className="size-4" />0 bids · matching carriers
+                      Awarded: {load.acceptedCarrier}
                     </span>
                   ) : null}
                 </div>
               </div>
 
-              {/* Commercial box */}
               <div className="flex w-full shrink-0 flex-col justify-between rounded-lg bg-surface-low p-4 lg:w-80">
                 {isOpen ? (
                   <>
                     <div className="flex flex-col gap-1.5">
-                      {target != null ? (
-                        <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                          <span>Target Benchmark Rate</span>
-                          <span className="font-mono line-through">
-                            {formatMoney(target)}
-                          </span>
-                        </div>
-                      ) : null}
-                      {bid != null ? (
-                        <div className="flex flex-col gap-1 rounded-lg bg-card p-2 shadow-sm">
-                          <span className="text-[11px] font-semibold tracking-wider text-success uppercase">
-                            Lowest Active Bid
-                          </span>
-                          <div className="flex items-baseline justify-between">
-                            <span className="font-mono text-xl font-bold">
-                              {formatMoney(bid)}
-                            </span>
-                            {delta != null ? (
-                              <span className="rounded bg-success-container px-1.5 py-0.5 text-[11px] font-bold text-success">
-                                {delta <= 0 ? "" : "+"}
-                                {formatMoney(delta)}
-                              </span>
-                            ) : null}
-                          </div>
-                          {load.lowestBidder ? (
-                            <span className="truncate text-[11px] text-muted-foreground">
-                              {load.lowestBidder}
-                            </span>
-                          ) : null}
-                        </div>
-                      ) : (
-                        <div className="flex flex-col gap-1">
-                          <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-                            Target Indication
-                          </span>
-                          <span className="font-mono text-xl font-bold">
-                            {target != null ? formatMoney(target) : "—"}
-                          </span>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            Carriers are reviewing your corridor specs.
-                          </p>
-                        </div>
-                      )}
+                      <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+                        Your Target Indication
+                      </span>
+                      <span className="font-mono text-xl font-bold">
+                        {target != null ? formatMoney(target) : "—"}
+                      </span>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Platform admin reviews carrier bids and awards.
+                      </p>
                     </div>
                     <div className="mt-4 flex flex-col gap-1.5">
                       <Link
                         href={`/s/loads/${load.id}`}
                         className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary-container px-3 text-sm font-bold text-on-primary-container shadow-sm transition-all hover:bg-brand-light"
                       >
-                        {load.offerCount > 0
-                          ? `Review & Award Bids (${load.offerCount})`
-                          : "Open Load Details"}
+                        Open Load Details
                         <ArrowRight className="size-[18px]" />
                       </Link>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <Link
-                          href={`/s/loads/${load.id}`}
-                          className="inline-flex h-8 items-center justify-center rounded bg-surface-container text-xs font-medium transition-colors hover:bg-surface-high"
-                        >
-                          Load Details
-                        </Link>
-                        <Link
-                          href={`/s/loads/new`}
-                          className="inline-flex h-8 items-center justify-center rounded bg-surface-container text-xs font-medium transition-colors hover:bg-surface-high"
-                        >
-                          New Similar
-                        </Link>
-                      </div>
+                      <Link
+                        href={`/s/loads/new`}
+                        className="inline-flex h-8 items-center justify-center rounded bg-surface-container text-xs font-medium transition-colors hover:bg-surface-high"
+                      >
+                        New Similar
+                      </Link>
                     </div>
                   </>
                 ) : null}
@@ -624,26 +542,20 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
                   <>
                     <div className="flex flex-col gap-1.5">
                       <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-                        {isTransit ? "Contract Total Value" : "Contracted Fixed Rate"}
+                        Your Target Rate
                       </span>
                       <div className="flex items-baseline gap-2">
                         <span className="font-mono text-xl font-bold">
-                          {load.acceptedPrice != null
-                            ? formatMoney(load.acceptedPrice)
-                            : target != null
-                              ? formatMoney(target)
-                              : "—"}
+                          {target != null ? formatMoney(target) : "—"}
                         </span>
                         <span className="text-[11px] font-semibold text-success">
-                          {isTransit
-                            ? "Escrow Payout On Delivery"
-                            : "Locked in Escrow"}
+                          Awarded
                         </span>
                       </div>
-                      {!isTransit ? (
+                      {load.acceptedCarrier ? (
                         <div className="mt-1 flex items-center gap-1.5 rounded bg-success-container/30 px-2 py-1 text-[11px] text-success">
                           <Truck className="size-4" />
-                          Loading bay / dispatch ready
+                          {load.acceptedCarrier}
                         </div>
                       ) : null}
                     </div>
@@ -669,12 +581,6 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
                           </>
                         )}
                       </Link>
-                      <Link
-                        href={`/s/loads/${load.id}`}
-                        className="inline-flex h-8 w-full items-center justify-center gap-1 rounded bg-surface-container text-xs font-medium transition-colors hover:bg-surface-high"
-                      >
-                        {isTransit ? "View Waybill" : "Carrier Contact"}
-                      </Link>
                     </div>
                   </>
                 ) : null}
@@ -684,7 +590,6 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
         })}
       </div>
 
-      {/* Pagination */}
       <div className="mt-1 flex flex-col items-center justify-between gap-4 rounded-lg bg-card p-4 shadow-sm sm:flex-row">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>
@@ -744,7 +649,7 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
           <span className="hidden text-outline md:inline">•</span>
           <span className="flex items-center gap-1.5">
             <Gavel className="size-4 text-success" />
-            Escrow Backed by BaFin Guidelines
+            Awards mediated by platform admin
           </span>
         </div>
         <div className="flex items-center gap-2">

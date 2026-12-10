@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Bookmark,
   CheckCircle2,
@@ -74,10 +74,16 @@ export function NewLoadForm() {
   const [destPlace, setDestPlace] = useState<SelectedPlace | null>(null);
   const [originFacility, setOriginFacility] = useState("");
   const [destFacility, setDestFacility] = useState("");
-  const [pickupDate, setPickupDate] = useState(tomorrowISO);
+  // Dates filled after mount to avoid SSR/client timezone hydration mismatches.
+  const [pickupDate, setPickupDate] = useState("");
   const [pickupTime, setPickupTime] = useState("06:30");
-  const [deliveryDate, setDeliveryDate] = useState(dayAfterISO);
+  const [deliveryDate, setDeliveryDate] = useState("");
   const [deliveryTime, setDeliveryTime] = useState("14:00");
+
+  useEffect(() => {
+    setPickupDate(tomorrowISO());
+    setDeliveryDate(dayAfterISO());
+  }, []);
   const [commodity, setCommodity] = useState("");
   const [weightKg, setWeightKg] = useState(24500);
   const [palletCount, setPalletCount] = useState(33);
@@ -120,6 +126,10 @@ export function NewLoadForm() {
     setError(null);
     if (!originPlace || !destPlace) {
       setError("Select pickup and delivery locations on the map.");
+      return;
+    }
+    if (!pickupDate || !deliveryDate) {
+      setError("Pickup and delivery dates are required.");
       return;
     }
     setLoading(publish ? "publish" : "draft");
@@ -237,7 +247,7 @@ export function NewLoadForm() {
             <p className="max-w-4xl text-sm text-muted-foreground">
               Configure transport corridor, freight dimensions, trailer
               specifications, and spot pricing. Once published, your consignment
-              broadcasts to verified European carriers with escrow protection.
+              broadcasts to verified European carriers for bidding.
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2 self-start lg:self-center">
@@ -699,7 +709,7 @@ export function NewLoadForm() {
               </div>
               <div className="flex items-center gap-1.5 rounded bg-surface-container px-2 py-1 text-[11px] text-muted-foreground">
                 <CheckCircle2 className="size-4 text-success" />
-                BaFin Escrow Protected
+                Admin review before board
               </div>
             </div>
 
@@ -720,7 +730,7 @@ export function NewLoadForm() {
                   <input
                     required
                     type="number"
-                    step={10}
+                    step={1}
                     min={1}
                     value={targetRate}
                     onChange={(e) => setTargetRate(Number(e.target.value) || 0)}
@@ -907,8 +917,8 @@ export function NewLoadForm() {
                 European Freight Compliance Guarantee
               </div>
               <p>
-                Publishing opens competitive carrier bidding. Award one offer to
-                lock escrow and proceed to e-CMR / dispatch.
+                After admin publish, carriers bid competitively. Admin awards
+                one offer; settlement is handled offline for now.
               </p>
             </div>
           </div>

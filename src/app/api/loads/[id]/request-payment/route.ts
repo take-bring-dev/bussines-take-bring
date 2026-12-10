@@ -21,6 +21,10 @@ export async function POST(
     return NextResponse.json({ error: "Unauthorized" }, { status: auth.status });
   }
 
+  const { kycForbiddenResponse } = await import("@/lib/kyc");
+  const blocked = await kycForbiddenResponse(auth.user);
+  if (blocked) return blocked;
+
   const { id: loadId } = await context.params;
 
   const load = await prisma.load.findUnique({

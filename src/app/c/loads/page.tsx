@@ -47,8 +47,23 @@ export default async function CarrierLoadsPage() {
     take: 100,
     include: {
       load: {
-        include: {
-          shipper: { select: { name: true, email: true } },
+        select: {
+          id: true,
+          reference: true,
+          status: true,
+          pickupCity: true,
+          pickupCountry: true,
+          pickupZip: true,
+          deliveryCity: true,
+          deliveryCountry: true,
+          deliveryZip: true,
+          pickupWindowStart: true,
+          pickupWindowEnd: true,
+          deliveryWindowStart: true,
+          deliveryWindowEnd: true,
+          weightKg: true,
+          cargoDescription: true,
+          requiredVehicleClass: true,
         },
       },
     },
@@ -79,8 +94,6 @@ export default async function CarrierLoadsPage() {
       weightKg: a.load.weightKg,
       cargoDescription: a.load.cargoDescription,
       requiredVehicleClass: a.load.requiredVehicleClass,
-      shipperName:
-        a.load.shipper.name || a.load.shipper.email.split("@")[0] || null,
     },
   }));
 
@@ -95,7 +108,7 @@ export default async function CarrierLoadsPage() {
             My Bids & Accepted Offers
           </h1>
           <p className="text-sm text-muted-foreground">
-            Pending quotes and loads awarded to you by shippers.
+            Pending quotes and loads awarded to you by platform admin.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">

@@ -1,4 +1,5 @@
 import type { DocumentType, UserRole } from "@prisma/client";
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 
 export type KycDocRequirement = {
@@ -224,4 +225,20 @@ export async function userNeedsKycGate(user: {
 }): Promise<boolean> {
   const result = await assertKycApproved(user);
   return !result.ok;
+}
+
+/**
+ * API guard: return a 403 JSON response when KYC is not APPROVED.
+ * Super admins always pass. Call after requireRoles().
+ */
+export async function kycForbiddenResponse(user: {
+  id: string;
+  role: UserRole;
+}): Promise<NextResponse | null> {
+  const result = await assertKycApproved(user);
+  if (result.ok) return null;
+  return NextResponse.json(
+    { error: result.error, code: "KYC_REQUIRED" },
+    { status: result.status },
+  );
 }

@@ -49,6 +49,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: auth.status });
   }
 
+  const { kycForbiddenResponse } = await import("@/lib/kyc");
+  const blocked = await kycForbiddenResponse(auth.user);
+  if (blocked) return blocked;
+
   const company = await getCompanyForAdmin(auth.user.id);
   if (!company) {
     return NextResponse.json({ error: "Company profile required." }, { status: 400 });

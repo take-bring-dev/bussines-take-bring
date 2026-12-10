@@ -43,10 +43,10 @@ Auth cookies: `tb_biz_access` / `tb_biz_refresh`. Middleware guards `/s`, `/c`, 
 `DRAFT → RECEIVING_OFFERS → ASSIGNED → IN_TRANSIT → DELIVERED`
 
 1. Shipper posts load (`POST /api/loads`)
-2. Carriers bid (`.../apply`)
-3. Shipper accepts one offer (`.../accept`) → escrow created
-4. Shipper funds escrow (`.../escrow/checkout`) → `AUTHORIZED`
-5. Carrier transit/deliver (`.../status`) → escrow `CAPTURED`
+2. Carriers bid (`.../apply`) — shipper does **not** see offers
+3. Super admin awards one offer (`.../accept`) — roles stay isolated: shipper sees own target + awarded carrier ops info (not bid amount/email); carrier never sees shipper target/account; site address unlocks only after award
+4. Settlement offline (Stripe/escrow UI paused via `paymentsEnabled`)
+5. Carrier transit/deliver (`.../status`)
 
 Always notify via `notifyUser` / `notifyUsers` / `notifyAdmins` (`src/lib/notify.ts`), not raw DB+push.
 
@@ -75,7 +75,7 @@ npm run stitch:generate / stitch:sync
 
 1. Keep business app separate from marketing secrets/URLs (`PLATFORM_JWT_SECRET` ≠ website).
 2. Prefer server Prisma reads + route-handler mutations; defend roles in **layouts and APIs**.
-3. Soft realtime = `useLivePoll` (~8s), not websockets.
+3. Soft realtime = `useLivePoll` + Supabase Realtime `postgres_changes` (table subscribe → JWT API refresh). Set `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY`; enable Realtime on `loads`, `load_applications`, `notifications`, `profiles`, `driver_location_latest`.
 4. Stitch HTML in `_stitch-out/` is **design reference only** (gitignored); implement in React + existing chrome/tokens.
 5. README/PROJECT.md understate maturity — JWT, loads, escrow, push are already implemented.
 

@@ -121,6 +121,7 @@ export function ApplyButton({
           : "Offer submitted — shipper will award one carrier",
         "success",
       );
+      router.push(`/c/loads/${loadId}`);
       router.refresh();
     } catch {
       setError("Network error");
@@ -164,20 +165,14 @@ export function ApplyButton({
         description={
           routeLabel
             ? `${loadRef || "Load"} · ${routeLabel}`
-            : "Propose a net price — shipper awards one carrier"
+            : "Propose a net price — platform admin awards one carrier"
         }
       >
         <div className="space-y-4">
-          {defaultPrice != null ? (
-            <p className="rounded-lg bg-surface-low px-3 py-2 text-xs text-muted-foreground">
-              Shipper target:{" "}
-              <strong className="text-foreground">
-                €{Number(defaultPrice).toLocaleString("de-DE", {
-                  minimumFractionDigits: 2,
-                })}
-              </strong>
-            </p>
-          ) : null}
+          <p className="rounded-lg bg-surface-low px-3 py-2 text-xs text-muted-foreground">
+            Shipper target rate and identity stay private. Enter your all-in
+            offer only.
+          </p>
           <div className="space-y-2">
             <Label htmlFor={`price-${loadId}`}>Your all-in freight offer (€ net)</Label>
             <Input

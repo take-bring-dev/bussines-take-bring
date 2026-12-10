@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
+import { KycApprovalWatcher } from "@/components/auth/kyc-approval-watcher";
 import { KycDocumentUploader } from "@/components/auth/kyc-document-uploader";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { getSessionUser, roleHome } from "@/lib/auth/session";
@@ -51,9 +52,10 @@ export default async function ActivationPage() {
             Compliance verification required
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            You cannot create loads or place bids until a super admin approves your
-            KYC. Upload the documents required for your role under EU marketplace
-            due diligence, then submit for review.
+            Your account is locked from the marketplace until a super admin
+            approves your KYC. You can only use this activation page and sign out.
+            Upload the documents for your role, submit for review, then wait for
+            approval.
           </p>
           <p className="mt-2 text-xs font-medium">
             Current status:{" "}
@@ -67,6 +69,7 @@ export default async function ActivationPage() {
         </div>
       </header>
 
+      <KycApprovalWatcher userId={user.id} homeHref={roleHome(user.role)} />
       <KycDocumentUploader />
     </div>
   );

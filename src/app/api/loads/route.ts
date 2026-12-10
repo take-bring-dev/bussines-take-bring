@@ -34,12 +34,24 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: auth.status });
   }
 
+  if (auth.user.role !== "SUPER_ADMIN") {
+    const { kycForbiddenResponse } = await import("@/lib/kyc");
+    const blocked = await kycForbiddenResponse(auth.user);
+    if (blocked) return blocked;
+  }
+
   if (auth.user.role === "SHIPPER") {
     const loads = await prisma.load.findMany({
       where: { shipperId: auth.user.id },
       orderBy: { createdAt: "desc" },
       include: {
-        _count: { select: { applications: true } },
+        applications: {
+          where: { status: "ACCEPTED" },
+          take: 1,
+          select: {
+            applicant: { select: { name: true } },
+          },
+        },
       },
       take: 50,
     });
@@ -63,7 +75,7 @@ export async function GET() {
     return NextResponse.json({ loads: [] });
   }
 
-  // Carriers / individuals see open board (no shipper price in list payload)
+  // Carriers / individuals see open board — no shipper identity, streets, or target rate
   const loads = await prisma.load.findMany({
     where: { status: { in: ["PUBLISHED", "RECEIVING_OFFERS"] } },
     orderBy: { publishedAt: "desc" },
@@ -74,15 +86,11 @@ export async function GET() {
       pickupCity: true,
       pickupZip: true,
       pickupCountry: true,
-      pickupCompany: true,
-      pickupStreet: true,
       pickupWindowStart: true,
       pickupWindowEnd: true,
       deliveryCity: true,
       deliveryZip: true,
       deliveryCountry: true,
-      deliveryCompany: true,
-      deliveryStreet: true,
       deliveryWindowStart: true,
       deliveryWindowEnd: true,
       cargoDescription: true,

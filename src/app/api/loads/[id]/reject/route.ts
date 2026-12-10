@@ -7,7 +7,7 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
-  const auth = await requireRoles("SHIPPER");
+  const auth = await requireRoles("SUPER_ADMIN");
   if (!auth.ok) {
     return NextResponse.json({ error: "Unauthorized" }, { status: auth.status });
   }
@@ -20,7 +20,7 @@ export async function POST(
   }
 
   const load = await prisma.load.findUnique({ where: { id: loadId } });
-  if (!load || load.shipperId !== auth.user.id) {
+  if (!load) {
     return NextResponse.json({ error: "Load not found." }, { status: 404 });
   }
 
@@ -55,7 +55,7 @@ export async function POST(
     userId: app.applicantUserId,
     type: "application.rejected",
     title: "Offer rejected",
-    body: "The shipper declined this offer.",
+    body: "This offer was not selected by the platform.",
     payload: { loadId, applicationId },
     href: `/c/loads/${loadId}`,
   });

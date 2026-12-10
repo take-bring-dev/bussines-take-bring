@@ -20,6 +20,7 @@ import { NotificationsDrawer } from "@/components/notifications/notifications-dr
 import { PushBootstrap } from "@/components/notifications/push-bootstrap";
 import { UnreadBadgeSync } from "@/components/notifications/unread-badge-sync";
 import { brand } from "@/config/brand";
+import { features } from "@/config/features";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -65,12 +66,20 @@ const NAV = [
     icon: MapPinned,
     roles: ["CARRIER_DRIVER"],
   },
-  {
-    href: "/c/earnings",
-    label: "Earnings & Escrow",
-    icon: Wallet,
-    roles: ["CARRIER_INDIVIDUAL", "CARRIER_COMPANY_ADMIN", "SUPER_ADMIN"],
-  },
+  ...(features.paymentsEnabled
+    ? ([
+        {
+          href: "/c/earnings",
+          label: "Earnings & Escrow",
+          icon: Wallet,
+          roles: [
+            "CARRIER_INDIVIDUAL",
+            "CARRIER_COMPANY_ADMIN",
+            "SUPER_ADMIN",
+          ],
+        },
+      ] as const)
+    : []),
   {
     href: "/c/settings",
     label: "Settings",
@@ -334,7 +343,7 @@ export function CarrierChrome({
         open={notificationsOpen}
         onClose={() => setNotificationsOpen(false)}
         title="Notifications"
-        description="Bids, awards, escrow, and delivery alerts"
+        description="Bids, awards, and delivery alerts"
         onUnreadChange={setLiveUnread}
       />
       <UnreadBadgeSync onCount={setLiveUnread} />

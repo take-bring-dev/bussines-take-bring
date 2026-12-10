@@ -47,9 +47,7 @@ export default async function AdminLoadDetailPage({
   if (!load) notFound();
 
   const ref = load.reference || `#${load.id.slice(0, 8).toUpperCase()}`;
-  const canPublish = ["PENDING_ADMIN", "DRAFT", "PUBLISHED"].includes(
-    load.status,
-  );
+  const canPublish = ["PENDING_ADMIN", "DRAFT"].includes(load.status);
   const canAward = ["PUBLISHED", "RECEIVING_OFFERS", "OFFER_SELECTED"].includes(
     load.status,
   );
@@ -230,8 +228,9 @@ export default async function AdminLoadDetailPage({
               Settlement
             </h2>
             <p className="text-sm text-muted-foreground">
-              Escrow is disabled. Collect from the shipper and pay the awarded
-              carrier offline — track receivables / payables yourself for now.
+              Online escrow/Stripe is paused. Collect from the shipper and pay
+              the awarded carrier offline — track receivables / payables
+              yourself for now.
             </p>
             {shipperPrice != null ? (
               <p className="mt-3 text-sm">

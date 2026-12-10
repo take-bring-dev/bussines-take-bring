@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Gavel, Navigation, ShieldCheck, Truck } from "lucide-react";
+import { CheckCircle2, Navigation, ShieldCheck, Truck } from "lucide-react";
 import {
   ShipperMyLoads,
   type ShipperLoadCard,
@@ -19,22 +19,18 @@ export default async function ShipperLoadsPage() {
     orderBy: { createdAt: "desc" },
     take: 100,
     include: {
-      _count: { select: { applications: true } },
       applications: {
-        where: { status: { in: ["PENDING", "ACCEPTED"] } },
-        orderBy: { proposedPrice: "asc" },
-        take: 8,
-        include: {
-          applicant: { select: { name: true, email: true } },
+        where: { status: "ACCEPTED" },
+        take: 1,
+        select: {
+          applicant: { select: { name: true } },
         },
       },
     },
   });
 
   const cards: ShipperLoadCard[] = loads.map((load) => {
-    const pending = load.applications.filter((a) => a.status === "PENDING");
-    const accepted = load.applications.find((a) => a.status === "ACCEPTED");
-    const lowest = pending[0];
+    const accepted = load.applications[0] ?? null;
     return {
       id: load.id,
       reference: load.reference,
@@ -59,17 +55,7 @@ export default async function ShipperLoadsPage() {
       suggestedBudgetEur: load.suggestedBudgetEur?.toString() ?? null,
       createdAt: load.createdAt.toISOString(),
       publishedAt: load.publishedAt?.toISOString() ?? null,
-      offerCount: load._count.applications,
-      lowestBid: lowest ? Number(lowest.proposedPrice) : null,
-      lowestBidder:
-        lowest?.applicant.name ||
-        lowest?.applicant.email.split("@")[0] ||
-        null,
-      acceptedPrice: accepted ? Number(accepted.proposedPrice) : null,
-      acceptedCarrier:
-        accepted?.applicant.name ||
-        accepted?.applicant.email.split("@")[0] ||
-        null,
+      acceptedCarrier: accepted?.applicant.name?.trim() || null,
     };
   });
 
@@ -81,31 +67,30 @@ export default async function ShipperLoadsPage() {
       "ASSIGNED",
       "IN_TRANSIT",
       "DRAFT",
+      "PENDING_ADMIN",
     ].includes(l.status),
   );
-  const openBidding = loads.filter((l) =>
+  const onMarket = loads.filter((l) =>
     ["PUBLISHED", "RECEIVING_OFFERS"].includes(l.status),
   ).length;
-  const unreadOffers = loads.reduce((sum, l) => {
-    if (!["PUBLISHED", "RECEIVING_OFFERS"].includes(l.status)) return sum;
-    return sum + l.applications.filter((a) => a.status === "PENDING").length;
-  }, 0);
+  const awarded = loads.filter((l) =>
+    ["ASSIGNED", "IN_TRANSIT", "DELIVERED", "OFFER_SELECTED"].includes(l.status),
+  ).length;
   const inTransit = loads.filter((l) => l.status === "IN_TRANSIT").length;
-  const escrowApps = loads.flatMap((l) =>
-    l.applications.filter(
-      (a) =>
-        a.status === "ACCEPTED" &&
-        ["ASSIGNED", "IN_TRANSIT"].includes(l.status),
-    ),
-  );
-  const escrowTotal = escrowApps.reduce(
-    (sum, a) => sum + Number(a.proposedPrice),
-    0,
-  );
+  const targetTotal = loads.reduce((sum, l) => {
+    if (!l.suggestedBudgetEur) return sum;
+    if (
+      !["PUBLISHED", "RECEIVING_OFFERS", "ASSIGNED", "IN_TRANSIT", "DRAFT", "PENDING_ADMIN"].includes(
+        l.status,
+      )
+    ) {
+      return sum;
+    }
+    return sum + Number(l.suggestedBudgetEur);
+  }, 0);
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 px-4 py-6 md:px-6 lg:px-8">
-      {/* Breadcrumb + title */}
       <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div className="flex flex-col gap-1.5">
           <nav className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -123,20 +108,19 @@ export default async function ShipperLoadsPage() {
           </nav>
           <div className="mt-1.5 flex flex-wrap items-baseline gap-2">
             <h1 className="text-2xl font-semibold tracking-tight md:text-[32px] md:leading-10">
-              My Freight Consignments & Spot Tenders
+              My Freight Consignments
             </h1>
             <span className="rounded bg-surface-container px-2 py-0.5 text-xs font-bold tracking-wider text-primary">
               {active.length} ACTIVE
             </span>
           </div>
           <p className="max-w-3xl text-sm text-muted-foreground md:text-base">
-            Manage published loads, evaluate incoming carrier bids, review e-CMR
-            documentation, and track active EU transport corridors in real-time.
+            Manage the loads you create and track carriers awarded by platform
+            admin. Bid details stay with Take & Bring.
           </p>
         </div>
       </div>
 
-      {/* Telemetry stats */}
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4 lg:grid-cols-5">
         <div className="flex flex-col justify-between rounded-lg bg-card p-4 shadow-sm">
           <div className="flex items-center justify-between text-muted-foreground">
@@ -146,19 +130,19 @@ export default async function ShipperLoadsPage() {
           <div className="mt-1.5 flex items-baseline gap-1.5">
             <span className="text-2xl font-bold">{active.length}</span>
             <span className="text-[11px] font-medium text-success">
-              {openBidding} Open Bidding
+              {onMarket} On Market
             </span>
           </div>
         </div>
         <div className="flex flex-col justify-between rounded-lg bg-card p-4 shadow-sm">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-[11px] tracking-wider uppercase">Unread Offers</span>
-            <Gavel className="size-[18px] text-success" />
+            <span className="text-[11px] tracking-wider uppercase">Awarded</span>
+            <CheckCircle2 className="size-[18px] text-success" />
           </div>
           <div className="mt-1.5 flex items-baseline gap-1.5">
-            <span className="text-2xl font-bold">{unreadOffers}</span>
+            <span className="text-2xl font-bold">{awarded}</span>
             <span className="text-[11px] font-medium text-success">
-              Pending review
+              By platform
             </span>
           </div>
         </div>
@@ -174,14 +158,14 @@ export default async function ShipperLoadsPage() {
         </div>
         <div className="flex flex-col justify-between rounded-lg bg-card p-4 shadow-sm">
           <div className="flex items-center justify-between text-muted-foreground">
-            <span className="text-[11px] tracking-wider uppercase">Escrow Secured</span>
+            <span className="text-[11px] tracking-wider uppercase">Your Targets</span>
             <ShieldCheck className="size-[18px] text-success" />
           </div>
           <div className="mt-1.5 flex items-baseline gap-1.5">
             <span className="font-mono text-2xl font-bold">
-              {formatMoney(escrowTotal)}
+              {formatMoney(targetTotal)}
             </span>
-            <span className="text-[11px] text-success">BaFin Protected</span>
+            <span className="text-[11px] text-success">Your rates only</span>
           </div>
         </div>
         <div className="col-span-2 flex flex-col justify-between rounded-lg bg-surface-high p-4 md:col-span-4 lg:col-span-1">
@@ -195,7 +179,7 @@ export default async function ShipperLoadsPage() {
             <div className="flex flex-col">
               <span className="text-[11px] font-bold">EU Spot Network</span>
               <span className="text-[11px] font-medium text-muted-foreground">
-                Live matching active
+                Admin-mediated awards
               </span>
             </div>
             <span className="rounded bg-success-container px-2 py-0.5 text-[11px] font-semibold text-success">

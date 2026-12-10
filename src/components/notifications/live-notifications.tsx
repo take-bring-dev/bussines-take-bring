@@ -29,7 +29,12 @@ export function LiveNotifications({
   const { data, updatedAt, refresh, loading } = useLivePoll<{
     notifications: Notification[];
     unreadCount: number;
-  }>("/api/notifications", { intervalMs: 5000 });
+  }>("/api/notifications", {
+    intervalMs: 30_000,
+    realtime: [
+      { table: "notifications", filter: "user_id=eq.auth.uid" },
+    ],
+  });
   const items = data?.notifications ?? [];
   const unread = data?.unreadCount ?? items.filter((n) => !n.readAt).length;
 

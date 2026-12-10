@@ -16,7 +16,12 @@ export function UnreadBadgeSync({
 }) {
   const { data, refresh } = useLivePoll<{ unreadCount: number }>(
     "/api/notifications",
-    { intervalMs: 8000 },
+    {
+      intervalMs: 30_000,
+      realtime: [
+        { table: "notifications", filter: "user_id=eq.auth.uid" },
+      ],
+    },
   );
   const count = data?.unreadCount ?? 0;
 

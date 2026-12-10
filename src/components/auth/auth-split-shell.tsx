@@ -69,10 +69,16 @@ export function AuthSplitShell({
           </div>
 
           <div className="relative z-[1] my-auto hidden md:block">
-            <h1 className="mb-3 text-[1.85rem] font-bold leading-tight">
+            <h1
+              className="mb-3 text-[1.85rem] font-bold leading-tight"
+              suppressHydrationWarning
+            >
               {panelTitle}
             </h1>
-            <p className="mb-8 text-[0.85rem] leading-relaxed text-white/90 whitespace-pre-line">
+            <p
+              className="mb-8 text-[0.85rem] leading-relaxed text-white/90 whitespace-pre-line"
+              suppressHydrationWarning
+            >
               {panelBody}
             </p>
             {showPanelCta ? (

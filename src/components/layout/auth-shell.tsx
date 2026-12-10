@@ -107,7 +107,9 @@ export function AuthShell({
           <span>·</span>
           <span>ISO 9001 Logistics</span>
           <span>·</span>
-          <span>© {new Date().getFullYear()} {brand.legalName}</span>
+          <span suppressHydrationWarning>
+            © {new Date().getFullYear()} {brand.legalName}
+          </span>
         </div>
       </section>
 

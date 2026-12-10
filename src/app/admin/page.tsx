@@ -13,6 +13,7 @@ import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth/session";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { RouteWaypoint } from "@/components/loads/route-waypoint";
+import { features } from "@/config/features";
 import { formatStatus } from "@/lib/format";
 
 function hrefFromPayload(payload: unknown): string | null {
@@ -176,27 +177,32 @@ export default async function AdminHomePage() {
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-lg bg-card p-4 shadow-sm">
-          <div className="mb-1.5 flex items-center justify-between text-muted-foreground">
-            <span className="text-[11px] font-semibold tracking-wider uppercase">
-              Escrow open
-            </span>
-            <span className="rounded-lg bg-surface-container px-2 py-0.5 text-[11px] text-primary">
-              Funded / due
-            </span>
+        {features.paymentsEnabled ? (
+          <div className="flex flex-col justify-between rounded-lg bg-card p-4 shadow-sm">
+            <div className="mb-1.5 flex items-center justify-between text-muted-foreground">
+              <span className="text-[11px] font-semibold tracking-wider uppercase">
+                Escrow open
+              </span>
+              <span className="rounded-lg bg-surface-container px-2 py-0.5 text-[11px] text-primary">
+                Funded / due
+              </span>
+            </div>
+            <div className="my-1.5">
+              <span className="text-4xl font-semibold tracking-tight tabular-nums md:text-5xl">
+                {escrowAwaiting}
+              </span>
+            </div>
+            <div className="flex items-center justify-between pt-1.5 text-muted-foreground">
+              <Link
+                href="/admin/escrow"
+                className="text-xs font-semibold text-primary hover:underline"
+              >
+                Monitor →
+              </Link>
+              <Wallet className="size-[18px] text-primary" />
+            </div>
           </div>
-          <div className="my-1.5">
-            <span className="text-4xl font-semibold tracking-tight tabular-nums md:text-5xl">
-              {escrowAwaiting}
-            </span>
-          </div>
-          <div className="flex items-center justify-between pt-1.5 text-muted-foreground">
-            <Link href="/admin/escrow" className="text-xs font-semibold text-primary hover:underline">
-              Monitor →
-            </Link>
-            <Wallet className="size-[18px] text-primary" />
-          </div>
-        </div>
+        ) : null}
       </div>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">

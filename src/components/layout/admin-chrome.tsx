@@ -22,6 +22,7 @@ import { NotificationsDrawer } from "@/components/notifications/notifications-dr
 import { PushBootstrap } from "@/components/notifications/push-bootstrap";
 import { UnreadBadgeSync } from "@/components/notifications/unread-badge-sync";
 import { brand } from "@/config/brand";
+import { features } from "@/config/features";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -31,7 +32,9 @@ const NAV = [
   { href: "/admin/tracking", label: "Live Tracking", icon: MapPinned },
   { href: "/admin/users", label: "User Directory", icon: Users },
   { href: "/admin/kyc", label: "KYC Review", icon: Shield },
-  { href: "/admin/escrow", label: "Escrow Monitor", icon: Wallet },
+  ...(features.paymentsEnabled
+    ? ([{ href: "/admin/escrow", label: "Escrow Monitor", icon: Wallet }] as const)
+    : []),
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ] as const;
 

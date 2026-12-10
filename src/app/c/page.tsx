@@ -59,8 +59,27 @@ export default async function CarrierHomePage() {
         where: { status: { in: ["PUBLISHED", "RECEIVING_OFFERS"] } },
         orderBy: { publishedAt: "desc" },
         take: 50,
-        include: {
-          shipper: { select: { name: true, email: true } },
+        select: {
+          id: true,
+          reference: true,
+          status: true,
+          pickupCity: true,
+          pickupZip: true,
+          pickupCountry: true,
+          pickupWindowStart: true,
+          pickupWindowEnd: true,
+          deliveryCity: true,
+          deliveryZip: true,
+          deliveryCountry: true,
+          deliveryWindowStart: true,
+          deliveryWindowEnd: true,
+          cargoDescription: true,
+          weightKg: true,
+          palletCount: true,
+          hazardous: true,
+          requiredVehicleClass: true,
+          publishedAt: true,
+          createdAt: true,
           _count: { select: { applications: true } },
         },
       }),
@@ -92,15 +111,11 @@ export default async function CarrierHomePage() {
     pickupCity: load.pickupCity,
     pickupZip: load.pickupZip,
     pickupCountry: load.pickupCountry,
-    pickupCompany: load.pickupCompany,
-    pickupStreet: load.pickupStreet,
     pickupWindowStart: load.pickupWindowStart.toISOString(),
     pickupWindowEnd: load.pickupWindowEnd.toISOString(),
     deliveryCity: load.deliveryCity,
     deliveryZip: load.deliveryZip,
     deliveryCountry: load.deliveryCountry,
-    deliveryCompany: load.deliveryCompany,
-    deliveryStreet: load.deliveryStreet,
     deliveryWindowStart: load.deliveryWindowStart.toISOString(),
     deliveryWindowEnd: load.deliveryWindowEnd.toISOString(),
     cargoDescription: load.cargoDescription,
@@ -108,11 +123,8 @@ export default async function CarrierHomePage() {
     palletCount: load.palletCount,
     hazardous: load.hazardous,
     requiredVehicleClass: load.requiredVehicleClass,
-    suggestedBudgetEur: null, // never show shipper price on carrier board
     createdAt: load.createdAt.toISOString(),
     offerCount: load._count.applications,
-    lowestBid: null,
-    shipperName: load.shipper.name || load.shipper.email.split("@")[0],
     alreadyApplied: myLoadIds.has(load.id),
   }));
 
@@ -125,8 +137,8 @@ export default async function CarrierHomePage() {
             Spot marketplace live
           </span>
           <span className="hidden sm:inline">
-            Browse verified shipper consignments and submit bids with escrow
-            payout.
+            Browse verified shipper consignments and submit bids — settlement is
+            offline after award.
           </span>
         </div>
         <div className="hidden items-center gap-4 text-[11px] opacity-90 lg:flex">
@@ -160,8 +172,8 @@ export default async function CarrierHomePage() {
               </div>
               <p className="max-w-4xl text-sm text-muted-foreground">
                 Browse verified shipper spot consignments, evaluate rates, and
-                submit instant bids with BaFin-compliant escrow payout upon
-                discharge.
+                submit bids. Platform admin awards the winner; payout is settled
+                offline for now.
               </p>
             </div>
           </div>

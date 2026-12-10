@@ -142,12 +142,10 @@ export async function POST(
     userId: load.shipperId,
     type: "load.awarded",
     title: "Your load has been accepted",
-    body: `${carrierLabel} was awarded ${routeLabel} at ${priceLabel}. Settlement is handled by the platform.`,
+    body: `A verified carrier was awarded ${routeLabel}. Settlement is handled by the platform.`,
     payload: {
       loadId,
       applicationId: app.id,
-      carrierId: app.applicantUserId,
-      amount: Number(app.proposedPrice),
     },
     href: `/s/loads/${loadId}`,
   });

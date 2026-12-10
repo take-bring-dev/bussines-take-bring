@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRoles } from "@/lib/auth/session";
-import { notifyAdmins, notifyDriverById, notifyUser } from "@/lib/notify";
+import { notifyAdmins, notifyDriverById } from "@/lib/notify";
 
 /** Company admin or individual carrier places a bid (price hidden shipper target). */
 export async function POST(
@@ -118,7 +118,6 @@ export async function POST(
   });
 
   const carrierLabel = auth.user.name || auth.user.email || "A carrier";
-  const offerBody = `${carrierLabel} offered €${price.toFixed(2)}`;
 
   await notifyAdmins({
     type: "admin.application.created",
@@ -134,15 +133,7 @@ export async function POST(
     href: `/admin/loads/${loadId}`,
   });
 
-  // Optional: light ping to shipper that bids are coming (no amounts required)
-  await notifyUser({
-    userId: load.shipperId,
-    type: "application.created",
-    title: "New offer on your load",
-    body: `A carrier bid on ${routeLabel}. Platform admin will review offers.`,
-    payload: { loadId, applicationId: application.id },
-    href: `/s/loads/${loadId}`,
-  });
+  // Shippers do not see offers — only admin is notified of new bids.
 
   if (driverId) {
     await notifyDriverById(driverId, {
