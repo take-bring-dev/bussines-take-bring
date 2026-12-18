@@ -142,3 +142,13 @@ body {
   border-color: var(--brand-dark);
   box-shadow: 0 0 0 2px rgba(171, 198, 41, 0.5);
 }
+
+/*
+ * Leaflet panes default to z-index 200–1000 and can paint over search
+ * dropdowns, headers, and mobile chrome. Keep the map in a low stacking
+ * context so pane z-indexes stay local to the map box.
+ */
+.leaflet-container {
+  z-index: 0 !important;
+  isolation: isolate;
+}

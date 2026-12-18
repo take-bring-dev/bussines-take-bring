@@ -174,32 +174,33 @@ export function LocationSearchMap({
   }
 
   return (
-    <div className={cn("flex flex-col gap-2", className)}>
+    <div className={cn("relative z-0 flex flex-col gap-2", className)}>
       <label className="text-[11px] font-medium text-muted-foreground">
         {label}
       </label>
-      <div className="relative">
-        <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+      {/* Search + results above map: Leaflet panes use z-index 200–1000 */}
+      <div className="relative z-[1100]">
+        <Search className="pointer-events-none absolute top-1/2 left-3 z-[1] size-4 -translate-y-1/2 text-muted-foreground" />
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => hits.length > 0 && setOpen(true)}
-          className="h-10 w-full rounded-lg bg-card pr-9 pl-9 text-sm shadow-sm outline-none focus:ring-2 focus:ring-primary"
+          className="relative z-[1] h-10 w-full rounded-lg bg-card pr-9 pl-9 text-sm shadow-sm outline-none focus:ring-2 focus:ring-primary"
           placeholder={placeholder}
           autoComplete="off"
         />
         {searching ? (
-          <Loader2 className="absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+          <Loader2 className="pointer-events-none absolute top-1/2 right-3 z-[1] size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
         ) : (
           <MapPin
             className={cn(
-              "absolute top-1/2 right-3 size-4 -translate-y-1/2",
+              "pointer-events-none absolute top-1/2 right-3 z-[1] size-4 -translate-y-1/2",
               accent === "pickup" ? "text-primary" : "text-success",
             )}
           />
         )}
         {open && hits.length > 0 ? (
-          <ul className="absolute z-20 mt-1 max-h-52 w-full overflow-auto rounded-lg border border-border bg-card py-1 shadow-lg">
+          <ul className="absolute top-full right-0 left-0 z-[1100] mt-1 max-h-52 w-full overflow-auto rounded-lg border border-border bg-card py-1 shadow-lg">
             {hits.map((h) => (
               <li key={h.id}>
                 <button
@@ -219,12 +220,11 @@ export function LocationSearchMap({
       </div>
 
       {mounted ? (
-        <div
-          ref={containerRef}
-          className="h-44 overflow-hidden rounded-lg border border-border bg-surface-low"
-        />
+        <div className="relative z-0 isolate h-44 overflow-hidden rounded-lg border border-border bg-surface-low">
+          <div ref={containerRef} className="h-full w-full" />
+        </div>
       ) : (
-        <div className="flex h-44 items-center justify-center rounded-lg border border-border bg-surface-low text-[11px] text-muted-foreground">
+        <div className="relative z-0 flex h-44 items-center justify-center rounded-lg border border-border bg-surface-low text-[11px] text-muted-foreground">
           Loading map…
         </div>
       )}
