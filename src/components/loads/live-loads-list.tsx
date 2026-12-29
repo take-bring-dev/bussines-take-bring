@@ -2,13 +2,15 @@
 
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { LiveIndicator } from "@/components/realtime/live-indicator";
 import { ApplyButton } from "@/components/loads/apply-button";
 import { RouteWaypoint } from "@/components/loads/route-waypoint";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useLivePoll } from "@/hooks/use-live-poll";
-import { formatStatus, formatWindow } from "@/lib/format";
+import { formatWindow, localeTag } from "@/lib/format";
+import { labelIfPresent } from "@/lib/i18n-labels";
 import { cn } from "@/lib/utils";
 
 type LoadRow = {
@@ -27,6 +29,13 @@ type LoadRow = {
 type Mode = "shipper" | "carrier";
 
 export function LiveLoadsList({ mode }: { mode: Mode }) {
+  const t = useTranslations("liveLoads");
+  const ts = useTranslations("status");
+  const tv = useTranslations("vehicleClass");
+  const tc = useTranslations("common");
+  const tShipper = useTranslations("shipper");
+  const locale = useLocale();
+  const tag = localeTag(locale);
   const { data, updatedAt, loading, error } = useLivePoll<{ loads: LoadRow[] }>(
     "/api/loads",
     {
@@ -49,31 +58,29 @@ export function LiveLoadsList({ mode }: { mode: Mode }) {
             size="sm"
             className="hidden border border-[#b7d336] bg-primary-container text-foreground hover:bg-secondary-container md:inline-flex"
           >
-            <Link href="/s/loads/new">New load</Link>
+            <Link href="/s/loads/new">{t("newLoad")}</Link>
           </Button>
         ) : null}
       </div>
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <p className="text-sm text-destructive">{tc("networkError")}</p> : null}
 
       {loading && !loads.length ? (
         <p className="rounded-lg border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
-          Loading loads…
+          {t("loading")}
         </p>
       ) : null}
 
       {!loading && !loads.length ? (
         <div className="rounded-lg border border-border bg-card px-4 py-10 text-center">
           <p className="text-sm font-semibold">
-            {mode === "shipper" ? "No loads yet" : "No open loads right now"}
+            {mode === "shipper" ? t("emptyShipper") : t("emptyCarrier")}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {mode === "shipper"
-              ? "Post a load — platform admin awards the carrier."
-              : "New jobs appear here live when shippers publish."}
+            {mode === "shipper" ? t("emptyShipperBody") : t("emptyCarrierBody")}
           </p>
           {mode === "shipper" ? (
             <Button asChild className="mt-4 bg-primary-container text-foreground hover:bg-secondary-container" size="sm">
-              <Link href="/s/loads/new">Create first load</Link>
+              <Link href="/s/loads/new">{t("createFirst")}</Link>
             </Button>
           ) : null}
         </div>
@@ -100,7 +107,7 @@ export function LiveLoadsList({ mode }: { mode: Mode }) {
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-xs font-bold tracking-tight">{ref}</span>
                   <span className="rounded border border-border bg-surface-low px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
-                    {formatStatus(l.requiredVehicleClass)}
+                    {labelIfPresent(tv, l.requiredVehicleClass, l.requiredVehicleClass)}
                   </span>
                 </div>
                 <StatusBadge status={l.status} />
@@ -110,8 +117,10 @@ export function LiveLoadsList({ mode }: { mode: Mode }) {
                 <RouteWaypoint
                   from={l.pickupCity}
                   to={l.deliveryCity}
-                  fromMeta={formatWindow(l.pickupWindowStart, l.pickupWindowEnd)}
-                  toMeta={`${l.weightKg} kg`}
+                  fromMeta={formatWindow(l.pickupWindowStart, l.pickupWindowEnd, locale)}
+                  toMeta={tShipper("weightWithUnit", {
+                    weight: l.weightKg.toLocaleString(tag),
+                  })}
                 />
               </div>
 
@@ -120,17 +129,14 @@ export function LiveLoadsList({ mode }: { mode: Mode }) {
                   <div className="flex items-center justify-between rounded border border-border bg-surface-low p-2">
                     <div>
                       <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        Status
-                      </p>
-                      <p className="text-sm font-semibold">
-                        {formatStatus(l.status)}
+                        {labelIfPresent(ts, l.status, l.status)}
                       </p>
                     </div>
                     <Link
                       href={`/s/loads/${l.id}`}
                       className="inline-flex min-h-11 items-center gap-1 rounded border border-border bg-primary-container px-3 text-sm font-semibold text-foreground hover:bg-secondary-container"
                     >
-                      View load
+                      {t("viewLoad")}
                       <ArrowRight className="size-4" />
                     </Link>
                   </div>
@@ -139,9 +145,13 @@ export function LiveLoadsList({ mode }: { mode: Mode }) {
                 <div className="mt-3 flex items-center justify-between border-t border-border pt-2">
                   <div>
                     <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      Payload
+                      {t("payload")}
                     </p>
-                    <p className="text-sm font-bold tabular-nums">{l.weightKg} kg</p>
+                    <p className="text-sm font-bold tabular-nums">
+                      {tShipper("weightWithUnit", {
+                        weight: l.weightKg.toLocaleString(tag),
+                      })}
+                    </p>
                   </div>
                   <ApplyButton loadId={l.id} />
                 </div>

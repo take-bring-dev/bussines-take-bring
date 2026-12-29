@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { localeTag } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export type LiveMapMarker = {
@@ -34,6 +36,9 @@ export function LiveMap({
   className,
   height = 320,
 }: Props) {
+  const t = useTranslations("common");
+  const tt = useTranslations("tracking");
+  const locale = useLocale();
   const mapId = useId().replace(/:/g, "");
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<{
@@ -123,10 +128,10 @@ export function LiveMap({
         m.detailLines && m.detailLines.length
           ? m.detailLines
           : ([
-              m.label || "Driver",
+              m.label || tt("driver"),
               m.sublabel,
               m.recordedAt
-                ? new Date(m.recordedAt).toLocaleString("de-DE")
+                ? new Date(m.recordedAt).toLocaleString(localeTag(locale))
                 : null,
             ].filter(Boolean) as string[]);
 
@@ -138,7 +143,7 @@ export function LiveMap({
         )
         .join("");
       const link = m.href
-        ? `<div style="margin-top:6px"><a href="${escapeAttr(m.href)}">Open load →</a></div>`
+        ? `<div style="margin-top:6px"><a href="${escapeAttr(m.href)}">${escapeHtml(tt("openLoad"))} →</a></div>`
         : "";
 
       marker.bindTooltip(body, {
@@ -156,7 +161,7 @@ export function LiveMap({
     } else if (bounds.length > 1) {
       map.fitBounds(bounds, { padding: [36, 36], maxZoom: 13 });
     }
-  }, [markers, trail]);
+  }, [markers, trail, locale, tt]);
 
   useEffect(() => {
     if (!mapReady) return;
@@ -179,8 +184,7 @@ export function LiveMap({
       />
       {!markers.length ? (
         <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
-          No live GPS points yet. Drivers need Traccar Client (or TBD open) with
-          tracking enabled.
+          {t("waitingLocation")}
         </p>
       ) : null}
     </div>

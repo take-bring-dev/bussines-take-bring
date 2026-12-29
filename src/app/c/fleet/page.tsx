@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
-import { StatusBadge } from "@/components/ui/status-badge";
 import { FleetManager } from "@/components/fleet/fleet-manager";
 import { prisma } from "@/lib/db";
+import { getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth/session";
-import { formatStatus } from "@/lib/format";
+import { labelIfPresent } from "@/lib/i18n-labels";
 
 export default async function CarrierFleetPage() {
   const user = await getSessionUser();
@@ -45,6 +45,13 @@ export default async function CarrierFleetPage() {
       })
     : null;
 
+  const t = await getTranslations("carrier");
+  const tf = await getTranslations("fleet");
+  const tv = await getTranslations("vehicle");
+  const vehicleLabel = individual?.vehicleClass
+    ? labelIfPresent(tv, individual.vehicleClass, individual.vehicleClass)
+    : "";
+
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 md:px-6 lg:px-8">
       {company ? (
@@ -67,8 +74,8 @@ export default async function CarrierFleetPage() {
       ) : individual ? (
         <div className="space-y-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Fleet & Drivers</h1>
-            <p className="text-sm text-muted-foreground">Your vehicle profile</p>
+            <h1 className="text-2xl font-bold tracking-tight">{t("vehicleTitle")}</h1>
+            <p className="text-sm text-muted-foreground">{tf("vehicleProfile")}</p>
           </div>
           <article className="rounded-xl border border-border bg-card p-4 shadow-sm">
             <div className="flex items-start justify-between gap-2">
@@ -76,24 +83,21 @@ export default async function CarrierFleetPage() {
                 <p className="font-semibold">{individual.fullName}</p>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {individual.plateNumber} ·{" "}
-                  {formatStatus(individual.vehicleClass)} · max{" "}
-                  {individual.maxPayloadKg} kg
+                  {vehicleLabel} · {tf("maxPayload", { kg: individual.maxPayloadKg })}
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {individual.addressCity}, {individual.addressCountry}
                 </p>
               </div>
-              <StatusBadge status="ACTIVE" />
             </div>
             <p className="mt-4 text-xs text-muted-foreground">
-              Individual carrier — upgrade to a company account to manage fleet
-              & drivers.
+              {tf("individualHint")}
             </p>
           </article>
         </div>
       ) : (
         <div className="rounded-xl border border-border bg-card px-4 py-10 text-center text-sm text-muted-foreground">
-          No fleet profile found for this account.
+          {tf("noProfile")}
         </div>
       )}
     </div>

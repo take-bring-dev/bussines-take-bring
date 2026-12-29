@@ -4,6 +4,7 @@ import {
   CarrierMyBids,
   type CarrierBidRow,
 } from "@/components/loads/carrier-my-bids";
+import { getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 
@@ -99,35 +100,41 @@ export default async function CarrierLoadsPage() {
 
   const accepted = bids.filter((b) => b.status === "ACCEPTED").length;
   const pending = bids.filter((b) => b.status === "PENDING").length;
+  const t = await getTranslations("carrier");
+  const isDriver = user.role === "CARRIER_DRIVER";
 
   return (
     <div className="mx-auto w-full max-w-[1600px] px-4 py-6 md:px-6 lg:px-8">
       <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">
-            My Bids & Accepted Offers
+            {isDriver ? t("jobsTitle") : t("offersTitle")}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Pending quotes and loads awarded to you by platform admin.
+            {isDriver ? t("jobsHint") : t("offersHint")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded-lg bg-success-container/50 px-2.5 py-1 font-semibold text-success">
-            {accepted} accepted
+            {accepted} {t("won")}
           </span>
-          <span className="rounded-lg bg-surface-low px-2.5 py-1 font-semibold text-muted-foreground">
-            {pending} pending
-          </span>
-          <Link
-            href="/c"
-            className="rounded-lg bg-primary-container px-3 py-1.5 font-semibold text-on-primary-container"
-          >
-            Browse board
-          </Link>
+          {isDriver ? null : (
+            <span className="rounded-lg bg-surface-low px-2.5 py-1 font-semibold text-muted-foreground">
+              {pending} {t("myOffers")}
+            </span>
+          )}
+          {!isDriver ? (
+            <Link
+              href="/c"
+              className="rounded-lg bg-primary-container px-3 py-1.5 font-semibold text-on-primary-container"
+            >
+              {t("boardTitle")}
+            </Link>
+          ) : null}
         </div>
       </div>
 
-      <CarrierMyBids bids={bids} />
+      <CarrierMyBids bids={bids} isDriver={isDriver} />
     </div>
   );
 }

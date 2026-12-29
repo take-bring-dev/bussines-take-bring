@@ -12,6 +12,13 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: auth.status });
   }
 
+  const { userNeedsKycGate } = await import("@/lib/kyc");
+  if (!(await userNeedsKycGate(auth.user))) {
+    const { traccarForbiddenResponse } = await import("@/lib/traccar-gate");
+    const traccarBlocked = await traccarForbiddenResponse(auth.user);
+    if (traccarBlocked) return traccarBlocked;
+  }
+
   const { id } = await context.params;
   const doc = await prisma.document.findUnique({ where: { id } });
   if (!doc || !doc.content) {

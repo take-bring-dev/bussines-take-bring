@@ -2,10 +2,20 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { verifyPassword } from "@/lib/auth/password";
 import { createSession, roleHome, setAuthCookies } from "@/lib/auth/session";
+import {
+  LOCALE_COOKIE,
+  isAppLocale,
+  localeCookieOptions,
+  normalizeLocale,
+} from "@/i18n/config";
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as { email?: string; password?: string };
+    const body = (await request.json()) as {
+      email?: string;
+      password?: string;
+      language?: string;
+    };
     const email = body.email?.trim().toLowerCase();
     const password = body.password ?? "";
 
@@ -52,12 +62,25 @@ export async function POST(request: Request) {
         })
       ) {
         redirectTo = "/activation";
-      } else if (user.role === "CARRIER_DRIVER") {
-        const { driverNeedsGpsGate } = await import("@/lib/driver-gps");
-        if (await driverNeedsGpsGate({ id: user.id, role: user.role })) {
-          redirectTo = "/c/gps-setup";
+      } else if (
+        user.role === "CARRIER_DRIVER" ||
+        user.role === "CARRIER_INDIVIDUAL"
+      ) {
+        const { driverNeedsTraccarGate } = await import("@/lib/traccar-gate");
+        if (await driverNeedsTraccarGate({ id: user.id, role: user.role })) {
+          redirectTo = "/traccar-setup";
         }
       }
+    }
+
+    const language = isAppLocale(body.language)
+      ? body.language
+      : normalizeLocale(user.language);
+    if (language !== normalizeLocale(user.language)) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { language },
+      });
     }
 
     const response = NextResponse.json({
@@ -71,6 +94,11 @@ export async function POST(request: Request) {
       },
     });
     setAuthCookies(response, tokens);
+    response.cookies.set({
+      name: LOCALE_COOKIE,
+      value: language,
+      ...localeCookieOptions(),
+    });
     return response;
   } catch (error) {
     console.error("login error", error);

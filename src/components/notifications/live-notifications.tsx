@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { LiveIndicator } from "@/components/realtime/live-indicator";
 import { useLivePoll } from "@/hooks/use-live-poll";
@@ -26,6 +27,9 @@ export function LiveNotifications({
   onUnreadChange?: (count: number) => void;
 }) {
   const router = useRouter();
+  const locale = useLocale();
+  const t = useTranslations("notifications");
+  const tc = useTranslations("common");
   const { data, updatedAt, refresh, loading } = useLivePoll<{
     notifications: Notification[];
     unreadCount: number;
@@ -90,24 +94,24 @@ export function LiveNotifications({
           <LiveIndicator updatedAt={updatedAt} />
           {unread > 0 ? (
             <span className="rounded-full bg-error-container px-2 py-0.5 text-[11px] font-bold text-destructive">
-              {unread} new
+              {t("newCount", { count: unread })}
             </span>
           ) : null}
         </div>
         {unread > 0 ? (
           <Button variant="outline" size="sm" onClick={() => void markAll()}>
-            Clear all
+            {t("markAll")}
           </Button>
         ) : null}
       </div>
 
       <div className="overflow-hidden rounded-lg border border-border bg-card">
         {loading && !items.length ? (
-          <div className="px-4 py-8 text-sm text-muted-foreground">Loading…</div>
+          <div className="px-4 py-8 text-sm text-muted-foreground">{tc("loading")}</div>
         ) : null}
         {!loading && !items.length ? (
           <div className="px-4 py-10 text-center text-sm text-muted-foreground">
-            No alerts yet. New load offers, awards, and KYC updates appear here live.
+            {t("empty")}
           </div>
         ) : null}
         <div className="divide-y divide-border">
@@ -126,7 +130,7 @@ export function LiveNotifications({
                 <p className="mt-0.5 text-sm text-muted-foreground">{n.body}</p>
               ) : null}
               <p className="mt-1 text-[11px] text-muted-foreground">
-                {new Date(n.createdAt).toLocaleString("de-DE")}
+                {new Date(n.createdAt).toLocaleString(locale)}
               </p>
             </button>
           ))}

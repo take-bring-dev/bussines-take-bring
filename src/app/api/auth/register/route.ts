@@ -3,6 +3,13 @@ import type { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/auth/password";
 import { createSession, roleHome, setAuthCookies } from "@/lib/auth/session";
+import { cookies } from "next/headers";
+import {
+  LOCALE_COOKIE,
+  isAppLocale,
+  localeCookieOptions,
+  normalizeLocale,
+} from "@/i18n/config";
 
 type Body = {
   accountType: "shipper" | "carrier_individual" | "carrier_company";
@@ -26,6 +33,7 @@ type Body = {
   addressStreet?: string;
   addressZip?: string;
   addressCity?: string;
+  language?: string;
 };
 
 function bad(message: string, status = 400) {
@@ -52,6 +60,10 @@ export async function POST(request: Request) {
     else return bad("Invalid account type.");
 
     const passwordHash = await hashPassword(password);
+    const jar = await cookies();
+    const language = isAppLocale(body.language)
+      ? body.language
+      : normalizeLocale(jar.get(LOCALE_COOKIE)?.value);
     const displayName =
       body.name?.trim() ||
       body.contactName?.trim() ||
@@ -68,6 +80,7 @@ export async function POST(request: Request) {
             role,
             name: displayName,
             phone: body.phone?.trim() || null,
+            language,
             profile: { create: { kycStatus: "DRAFT" } },
           },
         });
@@ -159,6 +172,11 @@ export async function POST(request: Request) {
       user: { id: user.id, email: user.email, role: user.role, name: user.name },
     });
     setAuthCookies(response, tokens);
+    response.cookies.set({
+      name: LOCALE_COOKIE,
+      value: language,
+      ...localeCookieOptions(),
+    });
     return response;
   } catch (error) {
     console.error("register error", error);

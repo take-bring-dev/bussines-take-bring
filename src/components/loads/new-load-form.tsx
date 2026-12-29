@@ -2,44 +2,35 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Bookmark,
   CheckCircle2,
-  Gavel,
   Package,
   Rocket,
-  Route,
   Save,
   Share2,
   Truck,
   Wallet,
   X,
 } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import {
   LocationSearchMap,
   type SelectedPlace,
 } from "@/components/loads/location-search-map";
 import { useToast } from "@/components/ui/toast";
+import { localeTag } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const BODY_TYPES = [
-  { value: "CURTAINSIDER", label: "Curtainsider / Tautliner", hint: "13.6m Standard · 2.70m Int. H", vehicle: "40t" },
-  { value: "MEGA", label: "Mega Trailer (100m³)", hint: "3.00m Internal Clear Height", vehicle: "40t" },
-  { value: "BOX_RIGID", label: "Box Hard-Wall Van", hint: "High-security / Anti-theft", vehicle: "12t" },
-  { value: "FRIGO", label: "Refrigerated Frigo", hint: "ATP Class FRC Certified", vehicle: "24t" },
-  { value: "PLATFORM", label: "Open Platform / Flatbed", hint: "Oversize & machinery load", vehicle: "40t" },
-  { value: "VAN_EXPRESS", label: "Sprinter / 3.5t Express", hint: "Dedicated urgent courier", vehicle: "van" },
+  { value: "CURTAINSIDER", labelKey: "bodyCurtainsider", hintKey: "bodyCurtainsiderHint", trailerKey: "trailerCurtainsider", vehicle: "40t" },
+  { value: "MEGA", labelKey: "bodyMega", hintKey: "bodyMegaHint", trailerKey: "trailerMega", vehicle: "40t" },
+  { value: "BOX_RIGID", labelKey: "bodyBox", hintKey: "bodyBoxHint", trailerKey: "trailerBox", vehicle: "12t" },
+  { value: "FRIGO", labelKey: "bodyFrigo", hintKey: "bodyFrigoHint", trailerKey: "trailerFrigo", vehicle: "24t" },
+  { value: "PLATFORM", labelKey: "bodyPlatform", hintKey: "bodyPlatformHint", trailerKey: "trailerPlatform", vehicle: "40t" },
+  { value: "VAN_EXPRESS", labelKey: "bodyVan", hintKey: "bodyVanHint", trailerKey: "trailerVan", vehicle: "van" },
 ] as const;
-
-const TRAILER_LABELS: Record<string, string> = {
-  CURTAINSIDER: "Tautliner 13.6m",
-  MEGA: "Mega Trailer (100m³)",
-  BOX_RIGID: "Box Hard-Wall",
-  FRIGO: "Refrigerated Frigo",
-  PLATFORM: "Flatbed Platform",
-  VAN_EXPRESS: "Express Sprinter 3.5t",
-};
 
 function tomorrowISO() {
   const d = new Date();
@@ -57,16 +48,21 @@ function combineDateTime(date: string, time: string) {
   return new Date(`${date}T${time || "09:00"}:00`).toISOString();
 }
 
-function formatEuro(n: number) {
-  return new Intl.NumberFormat("de-DE", {
-    style: "currency",
-    currency: "EUR",
-  }).format(n);
-}
-
 export function NewLoadForm() {
   const router = useRouter();
   const { push } = useToast();
+  const t = useTranslations("loadForm");
+  const ts = useTranslations("shipper");
+  const tc = useTranslations("common");
+  const locale = useLocale();
+  const tag = localeTag(locale);
+
+  function formatEuro(n: number) {
+    return new Intl.NumberFormat(tag, {
+      style: "currency",
+      currency: "EUR",
+    }).format(n);
+  }
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<"draft" | "publish" | null>(null);
 
@@ -74,16 +70,10 @@ export function NewLoadForm() {
   const [destPlace, setDestPlace] = useState<SelectedPlace | null>(null);
   const [originFacility, setOriginFacility] = useState("");
   const [destFacility, setDestFacility] = useState("");
-  // Dates filled after mount to avoid SSR/client timezone hydration mismatches.
-  const [pickupDate, setPickupDate] = useState("");
+  const [pickupDate, setPickupDate] = useState(tomorrowISO);
   const [pickupTime, setPickupTime] = useState("06:30");
-  const [deliveryDate, setDeliveryDate] = useState("");
+  const [deliveryDate, setDeliveryDate] = useState(dayAfterISO);
   const [deliveryTime, setDeliveryTime] = useState("14:00");
-
-  useEffect(() => {
-    setPickupDate(tomorrowISO());
-    setDeliveryDate(dayAfterISO());
-  }, []);
   const [commodity, setCommodity] = useState("");
   const [weightKg, setWeightKg] = useState(24500);
   const [palletCount, setPalletCount] = useState(33);
@@ -105,8 +95,8 @@ export function NewLoadForm() {
             city: originPlace.city,
             street: originPlace.street,
           }
-        : { country: "—", zip: "", city: "Select pickup", street: "" },
-    [originPlace],
+        : { country: "—", zip: "", city: t("selectPickup"), street: "" },
+    [originPlace, t],
   );
   const destPreview = useMemo(
     () =>
@@ -117,19 +107,29 @@ export function NewLoadForm() {
             city: destPlace.city,
             street: destPlace.street,
           }
-        : { country: "—", zip: "", city: "Select delivery", street: "" },
-    [destPlace],
+        : { country: "—", zip: "", city: t("selectDelivery"), street: "" },
+    [destPlace, t],
   );
-  const perKm = weightKg > 0 && targetRate > 0 ? targetRate / 492 : 0;
+
+  const selectedBody = BODY_TYPES.find((b) => b.value === bodyType);
+  const trailerLabel = selectedBody ? t(selectedBody.trailerKey) : bodyType;
+  const tempLabel =
+    tempControl === "AMBIENT"
+      ? t("ambient")
+      : tempControl === "CHILLED"
+        ? t("chilled")
+        : tempControl === "FROZEN"
+          ? t("frozen")
+          : t("controlled");
 
   async function submit(publish: boolean) {
     setError(null);
     if (!originPlace || !destPlace) {
-      setError("Select pickup and delivery locations on the map.");
+      setError(t("needPlaces"));
       return;
     }
     if (!pickupDate || !deliveryDate) {
-      setError("Pickup and delivery dates are required.");
+      setError(t("needDates"));
       return;
     }
     setLoading(publish ? "publish" : "draft");
@@ -179,7 +179,7 @@ export function NewLoadForm() {
       deliveryLng: destPlace.lng,
       deliveryWindowStart: combineDateTime(deliveryDate, deliveryTime),
       deliveryWindowEnd: combineDateTime(deliveryDate, deliveryTime),
-      cargoDescription: commodity.trim() || "General cargo",
+      cargoDescription: commodity.trim() || ts("generalCargo"),
       weightKg,
       palletCount,
       stackable,
@@ -199,21 +199,16 @@ export function NewLoadForm() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Could not save load");
-        push(data.error || "Could not save load", "error");
+        setError(t("saveFailed"));
+        push(t("saveFailed"), "error");
         return;
       }
-      push(
-        publish
-          ? "Submitted to platform admin for review"
-          : "Draft consignment saved",
-        "success",
-      );
+      push(publish ? t("savedReview") : t("savedDraft"), "success");
       router.push(data.load?.id ? `/s/loads/${data.load.id}` : "/s/loads");
       router.refresh();
     } catch {
-      setError("Network error");
-      push("Network error", "error");
+      setError(tc("networkError"));
+      push(tc("networkError"), "error");
     } finally {
       setLoading(null);
     }
@@ -221,33 +216,14 @@ export function NewLoadForm() {
 
   return (
     <div className="flex flex-col">
-      {/* Sub-header */}
       <div className="border-b border-border/40 bg-surface-low/70 px-4 py-4 backdrop-blur-md md:px-6 lg:px-8">
         <div className="mx-auto flex max-w-[1600px] flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div className="flex flex-col gap-1.5">
-            <nav className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-              <Link href="/s" className="hover:text-foreground">
-                Operations Control Center
-              </Link>
-              <span>›</span>
-              <Link href="/s" className="hover:text-foreground">
-                Marketplace Loads
-              </Link>
-              <span>›</span>
-              <span className="font-semibold text-primary">Create New Load</span>
-            </nav>
-            <div className="mt-1 flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-semibold tracking-tight md:text-[32px] md:leading-10">
-                Publish New Freight Consignment
-              </h1>
-              <span className="rounded-full bg-primary-container/40 px-2 py-0.5 text-[11px] font-bold tracking-wide text-on-primary-container uppercase">
-                Step 1 of 2 · Specification
-              </span>
-            </div>
+            <h1 className="text-2xl font-semibold tracking-tight md:text-[32px] md:leading-10">
+              {ts("newTitle")}
+            </h1>
             <p className="max-w-4xl text-sm text-muted-foreground">
-              Configure transport corridor, freight dimensions, trailer
-              specifications, and spot pricing. Once published, your consignment
-              broadcasts to verified European carriers for bidding.
+              {ts("newHint")}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2 self-start lg:self-center">
@@ -256,7 +232,7 @@ export function NewLoadForm() {
               className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-surface-container px-3 text-sm text-muted-foreground shadow-sm transition-all hover:bg-surface-high hover:text-foreground"
             >
               <X className="size-[18px]" />
-              Cancel & Return
+              {t("cancelReturn")}
             </Link>
             <button
               type="button"
@@ -265,14 +241,13 @@ export function NewLoadForm() {
               className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-card px-3 text-sm shadow-sm transition-all hover:bg-surface-container disabled:opacity-50"
             >
               <Save className="size-[18px]" />
-              {loading === "draft" ? "Saving…" : "Save as Draft"}
+              {loading === "draft" ? tc("saving") : t("saveDraft")}
             </button>
           </div>
         </div>
       </div>
 
       <div className="mx-auto grid w-full max-w-[1600px] grid-cols-1 items-start gap-6 px-4 py-8 md:px-6 lg:px-8 xl:grid-cols-12">
-        {/* Form column */}
         <form
           className="flex flex-col gap-8 xl:col-span-8"
           onSubmit={(e) => {
@@ -280,7 +255,6 @@ export function NewLoadForm() {
             void submit(true);
           }}
         >
-          {/* 1. Corridor */}
           <section className="flex flex-col gap-6 rounded-xl bg-card p-6 shadow-sm">
             <div className="flex items-start justify-between pb-2">
               <div className="flex items-center gap-2">
@@ -288,18 +262,11 @@ export function NewLoadForm() {
                   <Share2 className="size-5" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-semibold">
-                    1. Transport Corridor & Scheduling
-                  </h2>
+                  <h2 className="text-lg font-semibold">{t("sectionRoute")}</h2>
                   <p className="text-xs text-muted-foreground">
-                    Define loading and discharge terminals, time windows, and
-                    slot reservations.
+                    {t("sectionRouteHint")}
                   </p>
                 </div>
-              </div>
-              <div className="hidden items-center gap-1 rounded bg-surface-high px-2 py-1 font-mono text-[11px] text-muted-foreground sm:flex">
-                <Route className="size-4 text-success" />
-                EST. CORRIDOR TRANSIT
               </div>
             </div>
 
@@ -311,7 +278,7 @@ export function NewLoadForm() {
                       A
                     </span>
                     <span className="text-sm font-semibold tracking-wider uppercase">
-                      Pickup Location (Origin)
+                      {t("pickupPlace")}
                     </span>
                   </div>
                   <span className="rounded bg-surface px-2 py-0.5 text-[10px] font-bold">
@@ -319,39 +286,40 @@ export function NewLoadForm() {
                   </span>
                 </div>
                 <LocationSearchMap
-                  label="Search pickup on map"
+                  label={t("searchPickup")}
                   value={originPlace}
                   onChange={setOriginPlace}
                   accent="pickup"
-                  placeholder="Search street, city, postal code…"
+                  placeholder={t("searchPlace")}
                 />
                 <div className="flex flex-col gap-1">
                   <label className="text-[11px] text-muted-foreground">
-                    Facility / Terminal / Hub Name
+                    {t("facilityName")}
                   </label>
                   <input
                     value={originFacility}
                     onChange={(e) => setOriginFacility(e.target.value)}
                     className="h-10 w-full rounded-lg bg-card px-3 text-sm shadow-sm outline-none focus:ring-2 focus:ring-primary"
-                    placeholder="Terminal / gate"
+                    placeholder={t("facilityPlaceholder")}
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="flex flex-col gap-1">
                     <label className="text-[11px] text-muted-foreground">
-                      Pickup Date
+                      {t("pickupDate")}
                     </label>
                     <input
                       required
                       type="date"
                       value={pickupDate}
                       onChange={(e) => setPickupDate(e.target.value)}
+                      suppressHydrationWarning
                       className="h-10 w-full rounded-lg bg-card px-2 font-mono text-xs shadow-sm outline-none"
                     />
                   </div>
                   <div className="flex flex-col gap-1">
                     <label className="text-[11px] text-muted-foreground">
-                      Earliest Loading Slot
+                      {t("pickupTime")}
                     </label>
                     <input
                       required
@@ -371,7 +339,7 @@ export function NewLoadForm() {
                       B
                     </span>
                     <span className="text-sm font-semibold tracking-wider uppercase">
-                      Discharge Location (Delivery)
+                      {t("deliveryPlace")}
                     </span>
                   </div>
                   <span className="rounded bg-surface px-2 py-0.5 text-[10px] font-bold">
@@ -379,39 +347,40 @@ export function NewLoadForm() {
                   </span>
                 </div>
                 <LocationSearchMap
-                  label="Search delivery on map"
+                  label={t("searchDelivery")}
                   value={destPlace}
                   onChange={setDestPlace}
                   accent="delivery"
-                  placeholder="Search street, city, postal code…"
+                  placeholder={t("searchPlace")}
                 />
                 <div className="flex flex-col gap-1">
                   <label className="text-[11px] text-muted-foreground">
-                    Consignee Facility Name
+                    {t("consigneeName")}
                   </label>
                   <input
                     value={destFacility}
                     onChange={(e) => setDestFacility(e.target.value)}
                     className="h-10 w-full rounded-lg bg-card px-3 text-sm shadow-sm outline-none focus:ring-2 focus:ring-primary"
-                    placeholder="Warehouse / gate"
+                    placeholder={t("consigneePlaceholder")}
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="flex flex-col gap-1">
                     <label className="text-[11px] text-muted-foreground">
-                      Target Delivery Date
+                      {t("deliveryDate")}
                     </label>
                     <input
                       required
                       type="date"
                       value={deliveryDate}
                       onChange={(e) => setDeliveryDate(e.target.value)}
+                      suppressHydrationWarning
                       className="h-10 w-full rounded-lg bg-card px-2 font-mono text-xs shadow-sm outline-none"
                     />
                   </div>
                   <div className="flex flex-col gap-1">
                     <label className="text-[11px] text-muted-foreground">
-                      Latest Slot Deadline
+                      {t("deliveryTime")}
                     </label>
                     <input
                       required
@@ -429,13 +398,12 @@ export function NewLoadForm() {
                     onChange={(e) => setTailLift(e.target.checked)}
                     className="size-4 rounded accent-[var(--brand-dark)]"
                   />
-                  Consignee lacks loading bay (ground-level unloading)
+                  {t("noLoadingBay")}
                 </label>
               </div>
             </div>
           </section>
 
-          {/* 2. Cargo */}
           <section className="flex flex-col gap-6 rounded-xl bg-card p-6 shadow-sm">
             <div className="flex items-start justify-between pb-2">
               <div className="flex items-center gap-2">
@@ -443,44 +411,39 @@ export function NewLoadForm() {
                   <Package className="size-5" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-semibold">
-                    2. Cargo & Commodity Specifications
-                  </h2>
+                  <h2 className="text-lg font-semibold">{t("sectionCargo")}</h2>
                   <p className="text-xs text-muted-foreground">
-                    Physical parameters, hazardous classification, packaging.
+                    {t("sectionCargoHint")}
                   </p>
                 </div>
               </div>
-              <span className="rounded bg-primary-container/40 px-2 py-0.5 text-[11px] font-semibold text-on-primary-container">
-                CMR Compliant
-              </span>
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
               <div className="flex flex-col gap-1 md:col-span-12">
                 <label className="text-[11px] text-muted-foreground">
-                  Commodity Title & Description
+                  {t("cargo")}
                 </label>
                 <input
                   required
                   value={commodity}
                   onChange={(e) => setCommodity(e.target.value)}
                   className="h-10 w-full rounded-lg bg-card px-3 text-sm shadow-sm outline-none ring-1 ring-border focus:ring-2 focus:ring-primary"
-                  placeholder="Automotive parts, machinery, pallets…"
+                  placeholder={t("cargoPlaceholder")}
                 />
               </div>
 
               <div className="flex flex-col gap-1.5 md:col-span-6">
                 <div className="flex items-center justify-between">
                   <label className="text-[11px] text-muted-foreground">
-                    Total Gross Weight (kg)
+                    {t("weightLabel")}
                   </label>
                   <div className="flex items-center gap-1">
                     {[
-                      [3500, "3.5t"],
-                      [7500, "7.5t"],
-                      [12000, "12t"],
-                      [24500, "24.5t FTL"],
+                      [3500, t("weight35")],
+                      [7500, t("weight75")],
+                      [12000, t("weight12")],
+                      [24500, t("weight245")],
                     ].map(([w, label]) => (
                       <button
                         key={String(w)}
@@ -511,14 +474,14 @@ export function NewLoadForm() {
                     className="h-10 w-full rounded-lg bg-card px-3 font-mono text-base font-bold shadow-sm outline-none ring-1 ring-border focus:ring-2 focus:ring-primary"
                   />
                   <span className="absolute right-3 font-mono text-[11px] text-muted-foreground">
-                    KG NET
+                    {tc("kg")}
                   </span>
                 </div>
               </div>
 
               <div className="flex flex-col gap-1.5 md:col-span-6">
                 <label className="text-[11px] text-muted-foreground">
-                  Loading Units / Pallets
+                  {t("palletsLabel")}
                 </label>
                 <div className="relative flex items-center">
                   <input
@@ -533,7 +496,7 @@ export function NewLoadForm() {
                     className="h-10 w-full rounded-lg bg-card px-3 font-mono text-base font-bold shadow-sm outline-none ring-1 ring-border focus:ring-2 focus:ring-primary"
                   />
                   <span className="absolute right-3 font-mono text-[11px] text-muted-foreground">
-                    EUROPALLETS
+                    {tc("pallets")}
                   </span>
                 </div>
               </div>
@@ -541,9 +504,9 @@ export function NewLoadForm() {
               <div className="grid grid-cols-1 gap-4 pt-1 md:col-span-12 md:grid-cols-3">
                 <div className="flex items-center justify-between rounded-lg bg-surface-low p-2">
                   <div>
-                    <p className="text-sm font-semibold">Stackable Pallets</p>
+                    <p className="text-sm font-semibold">{t("stackable")}</p>
                     <p className="text-xs text-muted-foreground">
-                      Allow vertical double-tiering
+                      {t("stackableHint")}
                     </p>
                   </div>
                   <button
@@ -566,9 +529,9 @@ export function NewLoadForm() {
                 </div>
                 <div className="flex items-center justify-between rounded-lg bg-surface-low p-2">
                   <div>
-                    <p className="text-sm font-semibold">Hazardous Goods (ADR)</p>
+                    <p className="text-sm font-semibold">{t("hazardous")}</p>
                     <p className="text-xs text-muted-foreground">
-                      Requires certified driver
+                      {t("hazardousHint")}
                     </p>
                   </div>
                   <button
@@ -591,27 +554,24 @@ export function NewLoadForm() {
                 </div>
                 <div className="flex items-center justify-between rounded-lg bg-surface-low p-2">
                   <div>
-                    <p className="text-sm font-semibold">Temperature Range</p>
-                    <p className="text-xs text-muted-foreground">
-                      {tempControl === "AMBIENT" ? "Ambient (Standard)" : tempControl}
-                    </p>
+                    <p className="text-sm font-semibold">{t("temperature")}</p>
+                    <p className="text-xs text-muted-foreground">{tempLabel}</p>
                   </div>
                   <select
                     value={tempControl}
                     onChange={(e) => setTempControl(e.target.value)}
                     className="h-8 rounded bg-card px-2 text-[11px] shadow-sm outline-none"
                   >
-                    <option value="AMBIENT">Ambient</option>
-                    <option value="CHILLED">+2°C to +8°C</option>
-                    <option value="FROZEN">-18°C or lower</option>
-                    <option value="CONTROLLED">+15°C to +25°C</option>
+                    <option value="AMBIENT">{t("ambient")}</option>
+                    <option value="CHILLED">{t("chilled")}</option>
+                    <option value="FROZEN">{t("frozen")}</option>
+                    <option value="CONTROLLED">{t("controlled")}</option>
                   </select>
                 </div>
               </div>
             </div>
           </section>
 
-          {/* 3. Vehicle */}
           <section className="flex flex-col gap-6 rounded-xl bg-card p-6 shadow-sm">
             <div className="flex items-start justify-between pb-2">
               <div className="flex items-center gap-2">
@@ -619,11 +579,9 @@ export function NewLoadForm() {
                   <Truck className="size-5" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-semibold">
-                    3. Vehicle & Equipment Specifications
-                  </h2>
+                  <h2 className="text-lg font-semibold">{t("sectionVehicle")}</h2>
                   <p className="text-xs text-muted-foreground">
-                    Select vehicle class and trailer architecture.
+                    {t("sectionVehicleHint")}
                   </p>
                 </div>
               </div>
@@ -638,7 +596,7 @@ export function NewLoadForm() {
                       : "text-muted-foreground",
                   )}
                 >
-                  FTL (Full)
+                  {t("ftl")}
                 </button>
                 <button
                   type="button"
@@ -650,7 +608,7 @@ export function NewLoadForm() {
                       : "text-muted-foreground",
                   )}
                 >
-                  LTL (Part)
+                  {t("ltl")}
                 </button>
               </div>
             </div>
@@ -673,8 +631,8 @@ export function NewLoadForm() {
                     className="size-4 accent-[var(--brand-dark)]"
                   />
                   <div className="flex flex-col">
-                    <span className="text-sm font-semibold">{b.label}</span>
-                    <span className="text-xs text-muted-foreground">{b.hint}</span>
+                    <span className="text-sm font-semibold">{t(b.labelKey)}</span>
+                    <span className="text-xs text-muted-foreground">{t(b.hintKey)}</span>
                   </div>
                 </label>
               ))}
@@ -687,11 +645,10 @@ export function NewLoadForm() {
                 onChange={(e) => setLoadingHelp(e.target.checked)}
                 className="size-4 rounded accent-[var(--brand-dark)]"
               />
-              Loading help / pallet jack required on board
+              {t("loadingHelp")}
             </label>
           </section>
 
-          {/* 4. Pricing */}
           <section className="flex flex-col gap-6 rounded-xl bg-card p-6 shadow-sm">
             <div className="flex items-start justify-between pb-2">
               <div className="flex items-center gap-2">
@@ -699,30 +656,23 @@ export function NewLoadForm() {
                   <Wallet className="size-5" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-semibold">
-                    4. Spot Market Pricing & Bidding Protocol
-                  </h2>
+                  <h2 className="text-lg font-semibold">{t("sectionPrice")}</h2>
                   <p className="text-xs text-muted-foreground">
-                    Set your target price to guide carrier bids.
+                    {t("sectionPriceHint")}
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-1.5 rounded bg-surface-container px-2 py-1 text-[11px] text-muted-foreground">
                 <CheckCircle2 className="size-4 text-success" />
-                Admin review before board
+                {t("reviewBeforeOpen")}
               </div>
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
               <div className="flex flex-col gap-1 md:col-span-6">
-                <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-medium text-muted-foreground">
-                    Target Spot Rate (€)
-                  </label>
-                  <span className="font-mono text-[11px] text-primary">
-                    ~€{perKm.toFixed(2)}/km est.
-                  </span>
-                </div>
+                <label className="text-[11px] font-medium text-muted-foreground">
+                  {t("price")}
+                </label>
                 <div className="relative flex items-center">
                   <span className="absolute left-3 font-mono text-xs font-bold text-muted-foreground">
                     €
@@ -737,14 +687,10 @@ export function NewLoadForm() {
                     className="h-11 w-full rounded-lg bg-card pr-3 pl-8 font-mono text-xl font-bold shadow-sm outline-none ring-1 ring-border focus:ring-2 focus:ring-primary"
                   />
                 </div>
-                <span className="text-[11px] text-muted-foreground">
-                  Excl. VAT · EU Reverse Charge Art. 196
-                </span>
               </div>
               <div className="flex flex-col justify-end gap-2 md:col-span-6">
                 <p className="rounded-lg bg-surface-low p-3 text-xs text-muted-foreground">
-                  Submit with your price to the platform admin. After review they
-                  publish to carriers (price hidden). Admin awards the winning bid.
+                  {t("priceHint")}
                 </p>
               </div>
             </div>
@@ -761,7 +707,7 @@ export function NewLoadForm() {
               className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary-container px-4 text-sm font-bold text-on-primary-container shadow-md disabled:opacity-50"
             >
               <Rocket className="size-5" />
-              {loading === "publish" ? "Submitting…" : "Submit to Admin"}
+              {loading === "publish" ? t("submitting") : t("submit")}
             </button>
             <button
               type="button"
@@ -770,20 +716,16 @@ export function NewLoadForm() {
               className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-surface-container px-4 text-xs font-semibold disabled:opacity-50"
             >
               <Bookmark className="size-4" />
-              Draft
+              {t("saveDraft")}
             </button>
           </div>
         </form>
 
-        {/* Right rail */}
         <aside className="sticky top-20 flex flex-col gap-6 xl:col-span-4">
           <div className="flex flex-col gap-6 rounded-xl bg-card p-6 shadow-md">
             <div className="flex items-center justify-between border-b border-surface-container pb-2">
               <span className="text-sm font-bold tracking-wider uppercase">
-                Consignment Live Summary
-              </span>
-              <span className="animate-pulse rounded-full bg-primary-container/40 px-2 py-0.5 font-mono text-[11px] font-bold text-on-primary-container">
-                LIVE PREVIEW
+                {t("summary")}
               </span>
             </div>
 
@@ -791,9 +733,6 @@ export function NewLoadForm() {
               <div className="z-10 flex items-center justify-between">
                 <span className="rounded bg-foreground/85 px-2 py-1 font-mono text-[11px] font-bold text-surface backdrop-blur-sm">
                   {originPreview.city.slice(0, 12)} → {destPreview.city.slice(0, 12)}
-                </span>
-                <span className="rounded bg-primary-container px-2 py-1 font-mono text-[11px] font-bold text-on-primary-container">
-                  LIVE
                 </span>
               </div>
               <div className="z-10 flex w-full items-center justify-between px-2">
@@ -806,8 +745,7 @@ export function NewLoadForm() {
                   </span>
                 </div>
                 <div className="relative mx-3 flex h-1.5 flex-1 items-center rounded-full bg-primary/40">
-                  <div className="h-full w-2/3 rounded-full bg-primary" />
-                  <Truck className="absolute left-2/3 size-[18px] -translate-x-1/2 text-primary" />
+                  <div className="h-full w-full rounded-full bg-primary/30" />
                 </div>
                 <div className="flex flex-col items-center">
                   <div className="flex size-8 items-center justify-center rounded-full bg-foreground text-[11px] font-bold text-surface shadow-md">
@@ -820,26 +758,17 @@ export function NewLoadForm() {
               </div>
               <div className="z-10 flex items-center justify-between rounded bg-card/80 px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
                 <span>
-                  Pickup {pickupDate} {pickupTime}
+                  {tc("pickup")} {pickupDate} {pickupTime}
                 </span>
                 <span>
-                  Delivery {deliveryDate} {deliveryTime}
+                  {tc("delivery")} {deliveryDate} {deliveryTime}
                 </span>
               </div>
             </div>
 
             <div className="flex flex-col gap-1.5 rounded-lg bg-surface-low p-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-success">
-                  <Gavel className="size-[18px]" />
-                  Spot Target Index
-                </div>
-                <span className="rounded bg-success-container/40 px-2 py-0.5 text-[10px] font-bold text-success uppercase">
-                  Ready
-                </span>
-              </div>
               <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-xs text-muted-foreground">Your target:</span>
+                <span className="text-xs text-muted-foreground">{t("yourPrice")}</span>
                 <span className="font-mono text-base font-bold">
                   {formatEuro(targetRate)}
                 </span>
@@ -848,44 +777,28 @@ export function NewLoadForm() {
 
             <div className="flex flex-col gap-1.5 text-xs">
               <div className="flex items-center justify-between border-b border-surface-container py-1">
-                <span className="text-muted-foreground">Pallet Volume</span>
+                <span className="text-muted-foreground">{t("palletsLabel")}</span>
                 <span className="font-mono font-semibold">
-                  {palletCount} Euro-pallets
+                  {ts("palletCount", { count: palletCount })}
                 </span>
               </div>
               <div className="flex items-center justify-between border-b border-surface-container py-1">
-                <span className="text-muted-foreground">Gross Weight</span>
+                <span className="text-muted-foreground">{t("weightLabel")}</span>
                 <span className="font-mono font-semibold">
-                  {weightKg.toLocaleString("de-DE")} kg ({mode})
+                  {weightKg.toLocaleString(tag)} {tc("kg")} ({mode === "FTL" ? t("ftl") : t("ltl")})
                 </span>
               </div>
               <div className="flex items-center justify-between border-b border-surface-container py-1">
-                <span className="text-muted-foreground">Trailer Body</span>
-                <span className="font-semibold">
-                  {TRAILER_LABELS[bodyType] || bodyType}
-                </span>
+                <span className="text-muted-foreground">{t("vehicle")}</span>
+                <span className="font-semibold">{trailerLabel}</span>
               </div>
               <div className="flex items-center justify-between py-1">
-                <span className="text-muted-foreground">Climate Spec</span>
+                <span className="text-muted-foreground">{t("temperature")}</span>
                 <span className="font-semibold text-success">
-                  {tempControl === "AMBIENT" ? "Ambient" : tempControl}
-                  {hazardous ? " · ADR" : " Non-Hazardous"}
+                  {tempLabel}
+                  {hazardous ? ` · ${t("adr")}` : ` · ${t("nonHazardous")}`}
                 </span>
               </div>
-            </div>
-
-            <div className="flex items-center justify-between rounded-lg bg-surface-container p-4">
-              <div className="flex flex-col">
-                <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                  Target Spot Budget
-                </span>
-                <span className="font-mono text-xl font-bold">
-                  {formatEuro(targetRate)}
-                </span>
-              </div>
-              <span className="rounded-full bg-primary px-2.5 py-1 font-mono text-[11px] font-bold text-primary-foreground">
-                {mode}
-              </span>
             </div>
 
             <div className="hidden flex-col gap-2 pt-1 xl:flex">
@@ -896,9 +809,7 @@ export function NewLoadForm() {
                 className="flex h-12 w-full items-center justify-center gap-1.5 rounded-lg bg-primary-container text-sm font-bold text-on-primary-container shadow-md transition-all hover:bg-brand-light active:scale-[0.98] disabled:opacity-50"
               >
                 <Rocket className="size-5" />
-                {loading === "publish"
-                  ? "Submitting…"
-                  : "Submit Load to Platform Admin"}
+                {loading === "publish" ? t("submitting") : t("submit")}
               </button>
               <button
                 type="button"
@@ -907,19 +818,13 @@ export function NewLoadForm() {
                 className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-surface-container text-xs font-semibold transition-all hover:bg-surface-high disabled:opacity-50"
               >
                 <Bookmark className="size-[18px]" />
-                {loading === "draft" ? "Saving…" : "Save Consignment as Draft"}
+                {loading === "draft" ? tc("saving") : t("saveDraft")}
               </button>
             </div>
 
             <div className="flex flex-col gap-1 rounded-lg bg-surface-low p-2 text-[11px] leading-relaxed text-muted-foreground">
-              <div className="flex items-center gap-1 font-semibold text-foreground">
-                <Gavel className="size-3.5 text-success" />
-                European Freight Compliance Guarantee
-              </div>
-              <p>
-                After admin publish, carriers bid competitively. Admin awards
-                one offer; settlement is handled offline for now.
-              </p>
+              <p>{t("priceHint")}</p>
+              <p>{ts("settlement")}</p>
             </div>
           </div>
         </aside>

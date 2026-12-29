@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import {
   CheckCircle2,
   Clock,
@@ -11,7 +12,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { CarrierLoadStatusActions } from "@/components/loads/carrier-load-status-actions";
-import { formatMoney, formatStatus, formatWindow } from "@/lib/format";
+import { formatMoney, formatWindow, localeTag } from "@/lib/format";
+import { labelIfPresent } from "@/lib/i18n-labels";
 import { cn } from "@/lib/utils";
 
 export type CarrierBidRow = {
@@ -44,16 +46,40 @@ export type CarrierBidRow = {
 
 type FilterKey = "accepted" | "pending" | "rejected" | "all";
 
-function timeAgo(iso: string) {
-  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 48) return `${hrs}h ago`;
-  return `${Math.round(hrs / 24)}d ago`;
-}
-
-export function CarrierMyBids({ bids }: { bids: CarrierBidRow[] }) {
+export function CarrierMyBids({
+  bids,
+  isDriver = false,
+}: {
+  bids: CarrierBidRow[];
+  isDriver?: boolean;
+}) {
+  const t = useTranslations("carrier");
+  const tc = useTranslations("common");
+  const ts = useTranslations("status");
+  const tt = useTranslations("time");
+  const tv = useTranslations("vehicle");
+  const locale = useLocale();
+  const tag = localeTag(locale);
   const [filter, setFilter] = useState<FilterKey>("accepted");
+
+  function timeAgo(iso: string) {
+    const mins = Math.max(
+      0,
+      Math.round((Date.now() - new Date(iso).getTime()) / 60_000),
+    );
+    if (mins < 60) return tt("minutesAgo", { count: mins });
+    const hrs = Math.round(mins / 60);
+    if (hrs < 48) return tt("hoursAgo", { count: hrs });
+    return tt("daysAgo", { count: Math.round(hrs / 24) });
+  }
+
+  function statusLabel(status: string) {
+    return ts.has(status as "DRAFT") ? ts(status as "DRAFT") : status;
+  }
+
+  function vehicleLabel(cls: string) {
+    return labelIfPresent(tv, cls, cls);
+  }
 
   const counts = useMemo(
     () => ({
@@ -78,10 +104,16 @@ export function CarrierMyBids({ bids }: { bids: CarrierBidRow[] }) {
   }, [bids, filter]);
 
   const pills: { key: FilterKey; label: string; count: number }[] = [
-    { key: "accepted", label: "Accepted / Won", count: counts.accepted },
-    { key: "pending", label: "Pending", count: counts.pending },
-    { key: "rejected", label: "Not selected", count: counts.rejected },
-    { key: "all", label: "All bids", count: counts.all },
+    { key: "accepted", label: t("filterAssigned"), count: counts.accepted },
+    ...(isDriver
+      ? []
+      : [{ key: "pending" as const, label: t("filterWaiting"), count: counts.pending }]),
+    { key: "rejected", label: t("filterNotSelected"), count: counts.rejected },
+    {
+      key: "all",
+      label: isDriver ? t("filterAllJobs") : t("filterAllOffers"),
+      count: counts.all,
+    },
   ];
 
   return (
@@ -117,22 +149,22 @@ export function CarrierMyBids({ bids }: { bids: CarrierBidRow[] }) {
           <Package className="mx-auto size-8 text-muted-foreground" />
           <p className="mt-3 text-sm font-semibold">
             {filter === "accepted"
-              ? "No accepted offers yet"
+              ? t("emptyAssigned")
               : filter === "pending"
-                ? "No pending bids"
-                : "No bids in this filter"}
+                ? t("emptyWaiting")
+                : t("emptyFilter")}
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            {filter === "accepted"
-              ? "When a shipper awards your quote, it shows up here."
-              : "Submit bids from the Open Freight Board."}
+            {filter === "accepted" ? t("emptyAssignedBody") : t("emptyWaitingBody")}
           </p>
-          <Link
-            href="/c"
-            className="mt-4 inline-flex h-10 items-center rounded-lg bg-primary-container px-4 text-sm font-semibold text-on-primary-container"
-          >
-            Browse open loads
-          </Link>
+          {isDriver ? null : (
+            <Link
+              href="/c"
+              className="mt-4 inline-flex h-10 items-center rounded-lg bg-primary-container px-4 text-sm font-semibold text-on-primary-container"
+            >
+              {t("browseBoard")}
+            </Link>
+          )}
         </div>
       ) : null}
 
@@ -163,26 +195,26 @@ export function CarrierMyBids({ bids }: { bids: CarrierBidRow[] }) {
                       <span className="inline-flex items-center gap-1 rounded-full bg-success-container/60 px-2.5 py-0.5 text-[11px] font-bold text-success">
                         <CheckCircle2 className="size-3.5" />
                         {bid.load.status === "DELIVERED"
-                          ? "DELIVERED"
+                          ? statusLabel("DELIVERED")
                           : bid.load.status === "IN_TRANSIT"
-                            ? "IN TRANSIT"
-                            : "ACCEPTED · AWARDED TO YOU"}
+                            ? statusLabel("IN_TRANSIT")
+                            : t("assignedBadge")}
                       </span>
                     ) : null}
                     {pending ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-primary-container/40 px-2.5 py-0.5 text-[11px] font-bold text-on-primary-container">
                         <Clock className="size-3.5" />
-                        PENDING REVIEW
+                        {t("waitingBadge")}
                       </span>
                     ) : null}
                     {rejected ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-surface-high px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
                         <XCircle className="size-3.5" />
-                        NOT SELECTED
+                        {t("notSelectedBadge")}
                       </span>
                     ) : null}
                     <span className="rounded bg-surface-low px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                      Load: {formatStatus(bid.load.status)}
+                      {t("loadStatus", { status: statusLabel(bid.load.status) })}
                     </span>
                   </div>
 
@@ -199,17 +231,19 @@ export function CarrierMyBids({ bids }: { bids: CarrierBidRow[] }) {
                   </div>
 
                   <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                    <span>Shipper details private</span>
+                    <span>{t("shipperPrivateShort")}</span>
                     <span className="inline-flex items-center gap-1">
                       <MapPin className="size-3.5" />
-                      Pickup {formatWindow(
+                      {tc("pickup")}{" "}
+                      {formatWindow(
                         bid.load.pickupWindowStart,
                         bid.load.pickupWindowEnd,
+                        locale,
                       )}
                     </span>
                     <span>
-                      {bid.load.weightKg.toLocaleString("de-DE")} kg ·{" "}
-                      {formatStatus(bid.load.requiredVehicleClass)}
+                      {bid.load.weightKg.toLocaleString(tag)} {tc("kg")} ·{" "}
+                      {vehicleLabel(bid.load.requiredVehicleClass)}
                     </span>
                     <span className="truncate max-w-xs">
                       {bid.load.cargoDescription}
@@ -218,22 +252,22 @@ export function CarrierMyBids({ bids }: { bids: CarrierBidRow[] }) {
 
                   {bid.message ? (
                     <p className="text-xs text-muted-foreground">
-                      Your note: {bid.message}
+                      {t("yourNote", { note: bid.message })}
                     </p>
                   ) : null}
                 </div>
 
                 <div className="flex shrink-0 flex-col gap-2 border-t border-border pt-3 sm:w-48 sm:border-t-0 sm:pt-0 sm:text-right lg:items-end">
                   <p className="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
-                    Your bid
+                    {t("yourOffer")}
                   </p>
                   <p className="font-mono text-2xl font-bold">
-                    {formatMoney(bid.proposedPrice, bid.currency)}
+                    {formatMoney(bid.proposedPrice, bid.currency, locale)}
                   </p>
                   <p className="text-[11px] text-muted-foreground">
                     {won
-                      ? `Awarded ${timeAgo(bid.updatedAt)}`
-                      : `Submitted ${timeAgo(bid.createdAt)}`}
+                      ? t("assignedAgo", { ago: timeAgo(bid.updatedAt) })
+                      : t("submittedAgo", { ago: timeAgo(bid.createdAt) })}
                   </p>
                   <Link
                     href={`/c/loads/${bid.load.id}`}
@@ -247,7 +281,7 @@ export function CarrierMyBids({ bids }: { bids: CarrierBidRow[] }) {
                     )}
                   >
                     <Eye className="size-4" />
-                    View details
+                    {t("viewDetails")}
                   </Link>
                   {won ? (
                     <CarrierLoadStatusActions
@@ -258,7 +292,7 @@ export function CarrierMyBids({ bids }: { bids: CarrierBidRow[] }) {
                     />
                   ) : pending ? (
                     <span className="rounded-lg bg-surface-low px-3 py-2 text-center text-xs font-semibold text-muted-foreground">
-                      Waiting on shipper
+                      {t("waitingTb")}
                     </span>
                   ) : null}
                 </div>

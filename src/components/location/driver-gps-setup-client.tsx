@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import {
   CheckCircle2,
   Loader2,
@@ -20,6 +21,8 @@ import {
   postLocation,
   requestLocationPermission,
 } from "@/lib/geo";
+import { translateApiError } from "@/lib/api-error";
+import { localeTag } from "@/lib/format";
 
 type StatusPayload = {
   needsSetup: boolean;
@@ -35,6 +38,9 @@ type StatusPayload = {
 export function DriverGpsSetupClient() {
   const router = useRouter();
   const { push } = useToast();
+  const t = useTranslations("gps");
+  const te = useTranslations("apiErrors");
+  const locale = useLocale();
   const [data, setData] = useState<StatusPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [pinging, setPinging] = useState(false);
@@ -46,23 +52,23 @@ export function DriverGpsSetupClient() {
       const res = await fetch("/api/driver/gps-setup");
       const json = await res.json();
       if (!res.ok) {
-        push(json.error || "Could not load GPS setup", "error");
+        push(translateApiError(te, json.error, t("loadFailed")), "error");
         return;
       }
       setData(json);
-      if (!json.needsSetup) {
-        router.replace("/c/loads");
+      if (json.needsSetup) {
+        router.replace("/traccar-setup");
         router.refresh();
       }
     } finally {
       setLoading(false);
     }
-  }, [push, router]);
+  }, [push, router, t, te]);
 
   useEffect(() => {
     void load();
-    const t = setInterval(() => void load(), 20_000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => void load(), 20_000);
+    return () => clearInterval(timer);
   }, [load]);
 
   async function pingNow() {
@@ -70,19 +76,19 @@ export function DriverGpsSetupClient() {
     try {
       const ok = await requestLocationPermission();
       if (!ok) {
-        push("Allow location in the browser first", "error");
+        push(t("allowLocation"), "error");
         return;
       }
       const pos = await getCurrentPosition();
       if (!pos) {
-        push("Could not read GPS", "error");
+        push(t("couldNotRead"), "error");
         return;
       }
       await postLocation({ ...pos, source: "pwa-setup" });
-      push("In-app location sent", "success");
+      push(t("locationSent"), "success");
       await load();
     } catch {
-      push("Location update failed", "error");
+      push(t("locationFailed"), "error");
     } finally {
       setPinging(false);
     }
@@ -98,7 +104,7 @@ export function DriverGpsSetupClient() {
       });
       const json = await res.json();
       if (!res.ok) {
-        push(json.error || "Rotate failed", "error");
+        push(translateApiError(te, json.error, t("rotateFailed")), "error");
         return;
       }
       setData((prev) =>
@@ -111,7 +117,7 @@ export function DriverGpsSetupClient() {
             }
           : null,
       );
-      push("New GPS link ready — open Traccar again", "success");
+      push(t("newLinkReady"), "success");
     } finally {
       setRotating(false);
     }
@@ -120,13 +126,16 @@ export function DriverGpsSetupClient() {
   if (loading && !data) {
     return (
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" /> Loading GPS setup…
+        <Loader2 className="size-4 animate-spin" /> {t("loadingSetup")}
       </p>
     );
   }
   if (!data) return null;
 
   const mins = Math.round(data.freshWindowMs / 60_000);
+  const lastWhen = data.lastPingAt
+    ? new Date(data.lastPingAt).toLocaleString(localeTag(locale))
+    : t("never");
 
   return (
     <div className="space-y-5">
@@ -143,25 +152,16 @@ export function DriverGpsSetupClient() {
           ) : (
             <ShieldAlert className="size-4 text-destructive" />
           )}
-          {data.fresh
-            ? "GPS is live — you can use jobs"
-            : "GPS required before you can use the driver app"}
+          {data.fresh ? t("liveOk") : t("liveRequired")}
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Last ping:{" "}
-          {data.lastPingAt
-            ? `${new Date(data.lastPingAt).toLocaleString()} (${data.lastSource || "—"})`
-            : "never"}
-          . Must be within the last {mins} minutes (in-app or Traccar).
+          {t("lastPing", { when: lastWhen })} {t("withinMinutes", { mins })}
         </p>
       </div>
 
       <section className="space-y-3 rounded-lg border border-border bg-card p-4">
-        <h2 className="text-sm font-bold">Step 1 — In-app tracking (app open)</h2>
-        <p className="text-xs text-muted-foreground">
-          While TBD is open, we send your phone GPS to the fleet. Tap below to
-          allow location and send a test ping.
-        </p>
+        <h2 className="text-sm font-bold">{t("step1Title")}</h2>
+        <p className="text-xs text-muted-foreground">{t("step1Body")}</p>
         <Button
           type="button"
           variant="outline"
@@ -174,15 +174,13 @@ export function DriverGpsSetupClient() {
           ) : (
             <MapPin className="size-4" />
           )}
-          Send location now
+          {t("sendNow")}
         </Button>
       </section>
 
       <section className="space-y-3 rounded-lg border border-border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold">
-            Step 2 — Traccar (app closed fallback)
-          </h2>
+          <h2 className="text-sm font-bold">{t("step2Title")}</h2>
           <Button
             type="button"
             size="sm"
@@ -192,18 +190,14 @@ export function DriverGpsSetupClient() {
             onClick={() => void rotate()}
           >
             <RefreshCw className="size-3.5" />
-            Rotate link
+            {t("rotateLink")}
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">
-          One tap opens Traccar Client with Server URL + Device id filled. Keep
-          Traccar running on trips so carrier / shipper / admin still see you
-          when TBD is closed.
-        </p>
+        <p className="text-xs text-muted-foreground">{t("step2Body")}</p>
         {data.gps ? (
           <TraccarSetupPanel creds={data.gps} />
         ) : (
-          <p className="text-xs text-muted-foreground">No GPS credentials yet.</p>
+          <p className="text-xs text-muted-foreground">{t("noCreds")}</p>
         )}
       </section>
 
@@ -214,7 +208,7 @@ export function DriverGpsSetupClient() {
         onClick={() => void load()}
       >
         <RefreshCw className="size-4" />
-        Recheck GPS status
+        {t("recheck")}
       </Button>
     </div>
   );

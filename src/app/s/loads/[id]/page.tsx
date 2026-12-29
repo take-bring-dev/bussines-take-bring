@@ -12,10 +12,13 @@ import {
   Timer,
   Truck,
 } from "lucide-react";
+import { getLocale, getTranslations } from "next-intl/server";
 import { DriverLiveMap } from "@/components/location/driver-live-map";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth/session";
-import { formatMoney, formatStatus, formatWindow } from "@/lib/format";
+import { formatMoney, formatWindow } from "@/lib/format";
+import { labelIfPresent } from "@/lib/i18n-labels";
 
 function initials(name: string) {
   return (
@@ -36,6 +39,13 @@ export default async function ShipperLoadDetailPage({
   const user = await getSessionUser();
   if (!user) redirect("/login");
   const { id } = await params;
+
+  const t = await getTranslations("shipper");
+  const tc = await getTranslations("common");
+  const ts = await getTranslations("status");
+  const tv = await getTranslations("vehicleClass");
+  const ta = await getTranslations("applicantType");
+  const locale = await getLocale();
 
   const load = await prisma.load.findUnique({
     where: { id },
@@ -88,8 +98,10 @@ export default async function ShipperLoadDetailPage({
   const awardedName = accepted?.applicant.name?.trim() || null;
   const vehicleLabel = accepted?.vehicle
     ? accepted.vehicle.label ||
-      formatStatus(accepted.vehicle.vehicleClass)
-    : formatStatus(load.requiredVehicleClass);
+      labelIfPresent(tv, accepted.vehicle.vehicleClass, accepted.vehicle.vehicleClass)
+    : labelIfPresent(tv, load.requiredVehicleClass, load.requiredVehicleClass);
+  const pickupPlace = load.pickupCompany || load.pickupStreet;
+  const deliveryPlace = load.deliveryCompany || load.deliveryStreet;
 
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-4 py-6 md:px-6 lg:px-8">
@@ -97,11 +109,11 @@ export default async function ShipperLoadDetailPage({
         <div>
           <nav className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             <Link href="/s" className="hover:underline">
-              Operations Center
+              {t("breadcrumbHome")}
             </Link>
             <span>›</span>
             <Link href="/s/loads" className="hover:underline">
-              My Loads
+              {t("loadsTitle")}
             </Link>
             <span>›</span>
             <span className="font-mono font-semibold text-foreground">{ref}</span>
@@ -111,18 +123,21 @@ export default async function ShipperLoadDetailPage({
             <h1 className="font-mono text-2xl font-bold tracking-tight">
               {ref}
             </h1>
-            <span className="rounded-full border border-border bg-surface-low px-2.5 py-0.5 text-xs font-bold">
-              {formatStatus(load.status)}
-            </span>
+            <StatusBadge status={load.status} />
             <span className="rounded border border-border bg-card px-2 py-0.5 font-mono text-xs text-muted-foreground">
-              {formatStatus(load.requiredVehicleClass)}
+              {vehicleLabel}
             </span>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
-            {load.pickupCity} ({load.pickupCountry}) to {load.deliveryCity} (
-            {load.deliveryCountry}) • Platform-mediated •{" "}
-            {load.weightKg.toLocaleString("de-DE")} kg
-            {isPendingAdmin ? " • Awaiting admin publish" : ""}
+            {t("routeTo", {
+              from: `${load.pickupCity} (${load.pickupCountry})`,
+              to: `${load.deliveryCity} (${load.deliveryCountry})`,
+            })}{" "}
+            • {t("platformMediated")} •{" "}
+            {t("weightWithUnit", {
+              weight: load.weightKg.toLocaleString(locale),
+            })}
+            {isPendingAdmin ? ` • ${t("waitingPublish")}` : ""}
           </p>
         </div>
 
@@ -132,14 +147,14 @@ export default async function ShipperLoadDetailPage({
             className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-semibold text-muted-foreground shadow-sm transition-colors hover:bg-surface-low"
           >
             <ArrowLeft className="size-4" />
-            Back to My Loads
+            {t("backToLoads")}
           </Link>
           <Link
             href="/s/loads/new"
             className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-semibold shadow-sm transition-colors hover:bg-surface-low"
           >
             <Pencil className="size-4 text-muted-foreground" />
-            New Similar
+            {t("newSimilar")}
           </Link>
         </div>
       </div>
@@ -148,15 +163,15 @@ export default async function ShipperLoadDetailPage({
         <div className="flex items-center justify-between rounded-lg border border-border bg-card p-3.5 shadow-sm">
           <div>
             <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-              Pickup Window
+              {t("pickupWindow")}
             </p>
             <div className="mt-0.5">
               <span className="font-mono text-sm font-bold text-primary">
-                {formatWindow(load.pickupWindowStart, load.pickupWindowEnd)}
+                {formatWindow(load.pickupWindowStart, load.pickupWindowEnd, locale)}
               </span>
             </div>
             <p className="mt-0.5 text-[10px] font-medium text-muted-foreground">
-              Platform admin awards the carrier
+              {t("adminAwards")}
             </p>
           </div>
           <div className="flex size-9 items-center justify-center rounded border border-border bg-surface-low text-primary">
@@ -167,18 +182,18 @@ export default async function ShipperLoadDetailPage({
         <div className="flex items-center justify-between rounded-lg border border-border bg-card p-3.5 shadow-sm">
           <div>
             <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-              Your target price
+              {t("yourTarget")}
             </p>
             <div className="mt-0.5 flex items-baseline gap-1.5">
               <span className="font-mono text-xl font-bold">
-                {target != null ? formatMoney(target) : "—"}
+                {target != null ? formatMoney(target, "EUR", locale) : tc("dash")}
               </span>
               <span className="text-[10px] font-semibold text-muted-foreground">
-                Hidden from carriers
+                {t("hiddenFromCarriers")}
               </span>
             </div>
             <p className="mt-0.5 text-[10px] text-muted-foreground">
-              Admin settles offline after award
+              {t("settlement")}
             </p>
           </div>
           <div className="flex size-9 items-center justify-center rounded border border-border bg-surface-low text-muted-foreground">
@@ -189,22 +204,24 @@ export default async function ShipperLoadDetailPage({
         <div className="flex items-center justify-between rounded-lg border border-border bg-surface-low p-3.5">
           <div>
             <p className="text-[11px] font-semibold tracking-wider uppercase">
-              Awarded carrier
+              {t("awardedCarrier")}
             </p>
             <div className="mt-0.5 flex items-baseline gap-1.5">
               <span className="text-xl font-bold">
-                {awardedName || "—"}
+                {awardedName || tc("dash")}
               </span>
               <span className="text-[10px] font-semibold text-success">
-                {accepted ? "Awarded" : "Pending"}
+                {accepted ? t("awarded") : t("pendingAward")}
               </span>
             </div>
             <p className="text-[10px] text-muted-foreground">
-              Carrier rate stays with platform admin
+              {t("carrierRateHidden")}
             </p>
           </div>
           <span className="rounded border border-border bg-card px-2 py-1 text-xs font-bold text-success">
-            {accepted ? "AWARDED" : formatStatus(load.status)}
+            {accepted
+              ? t("awarded")
+              : labelIfPresent(ts, load.status, load.status)}
           </span>
         </div>
       </div>
@@ -214,7 +231,7 @@ export default async function ShipperLoadDetailPage({
           {accepted ? (
             <article className="relative overflow-hidden rounded-lg border-2 border-success bg-card p-5 shadow-sm">
               <div className="absolute top-0 right-0 rounded-bl bg-success px-3 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase">
-                Awarded
+                {t("awarded")}
               </div>
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                 <div className="space-y-2.5">
@@ -225,15 +242,15 @@ export default async function ShipperLoadDetailPage({
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="text-sm font-bold">
-                          {awardedName || "Verified carrier"}
+                          {awardedName || t("awardedCarrier")}
                         </h2>
                         <span className="rounded border border-border bg-success-container/40 px-1.5 text-[10px] font-bold text-success">
-                          ✓ VERIFIED
+                          {t("verified")}
                         </span>
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {formatStatus(accepted.applicantType)} · awarded by
-                        platform
+                        {labelIfPresent(ta, accepted.applicantType, accepted.applicantType)} ·{" "}
+                        {t("byTakeBring")}
                       </p>
                     </div>
                   </div>
@@ -241,21 +258,21 @@ export default async function ShipperLoadDetailPage({
                   <div className="grid grid-cols-2 gap-2 rounded border border-success-container/40 bg-surface p-2.5 text-xs">
                     <div>
                       <span className="block text-[10px] text-muted-foreground">
-                        Vehicle
+                        {t("vehicleClass")}
                       </span>
                       <span className="font-semibold">{vehicleLabel}</span>
                       {accepted.vehicle?.plateNumber ? (
                         <span className="block font-mono text-[10px] text-muted-foreground">
-                          Plate: {accepted.vehicle.plateNumber}
+                          {t("plate", { plate: accepted.vehicle.plateNumber })}
                         </span>
                       ) : null}
                     </div>
                     <div>
                       <span className="block text-[10px] text-muted-foreground">
-                        Driver
+                        {t("driver")}
                       </span>
                       <span className="font-semibold">
-                        {accepted.driver?.fullName || "Fleet assignment TBD"}
+                        {accepted.driver?.fullName || t("driverLater")}
                       </span>
                     </div>
                   </div>
@@ -263,14 +280,14 @@ export default async function ShipperLoadDetailPage({
 
                 <div className="flex shrink-0 flex-col sm:w-48 sm:text-right">
                   <p className="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
-                    Your target
+                    {t("yourTarget")}
                   </p>
                   <span className="font-mono text-2xl font-bold">
-                    {target != null ? formatMoney(target) : "—"}
+                    {target != null ? formatMoney(target, "EUR", locale) : tc("dash")}
                   </span>
                   <div className="mt-3 flex items-center justify-center gap-1.5 rounded-md bg-success-container/50 py-2.5 text-xs font-bold text-success">
                     <CheckCircle2 className="size-4" />
-                    Contract awarded
+                    {t("contractAssigned")}
                   </div>
                 </div>
               </div>
@@ -281,13 +298,10 @@ export default async function ShipperLoadDetailPage({
                 <Truck className="size-5" />
               </div>
               <p className="text-sm font-semibold">
-                {isOpen
-                  ? "Awaiting platform award"
-                  : "No carrier awarded yet"}
+                {isOpen ? t("awaitingAward") : t("noCarrierYet")}
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
-                You can track this load here. Carrier bids are reviewed by Take
-                & Bring admin — the awarded carrier appears once selected.
+                {t("awardWaitBody")}
               </p>
             </div>
           )}
@@ -296,7 +310,7 @@ export default async function ShipperLoadDetailPage({
             <DriverLiveMap
               userId={trackerUserId}
               loadId={load.id}
-              label={accepted?.driver?.fullName || awardedName || "Carrier"}
+              label={accepted?.driver?.fullName || awardedName || t("awardedCarrier")}
             />
           ) : null}
         </div>
@@ -307,7 +321,7 @@ export default async function ShipperLoadDetailPage({
               <div className="flex items-center gap-2">
                 <Route className="size-4 text-primary" />
                 <h3 className="text-xs font-bold tracking-wider uppercase">
-                  Route & Waypoint Corridor
+                  {t("routeTitle")}
                 </h3>
               </div>
               <span className="rounded border border-border bg-success-container/40 px-2 py-0.5 font-mono text-[11px] font-bold text-primary">
@@ -330,14 +344,15 @@ export default async function ShipperLoadDetailPage({
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    {load.pickupCompany || load.pickupStreet}
+                    {pickupPlace}
                   </p>
                   <div className="mt-1 font-mono text-[11px]">
-                    Pickup:{" "}
+                    {tc("pickup")}:{" "}
                     <strong>
                       {formatWindow(
                         load.pickupWindowStart,
                         load.pickupWindowEnd,
+                        locale,
                       )}
                     </strong>
                   </div>
@@ -347,9 +362,6 @@ export default async function ShipperLoadDetailPage({
               <div className="flex items-center gap-3 pl-3">
                 <div className="ml-2.5 h-6 w-0.5 bg-outline" />
                 <MapPin className="size-3.5 text-muted-foreground" />
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  Spot corridor transit
-                </span>
               </div>
 
               <div className="flex items-start gap-3">
@@ -367,14 +379,15 @@ export default async function ShipperLoadDetailPage({
                     </span>
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    {load.deliveryCompany || load.deliveryStreet}
+                    {deliveryPlace}
                   </p>
                   <div className="mt-1 font-mono text-[11px]">
-                    Delivery:{" "}
+                    {tc("delivery")}:{" "}
                     <strong>
                       {formatWindow(
                         load.deliveryWindowStart,
                         load.deliveryWindowEnd,
+                        locale,
                       )}
                     </strong>
                   </div>
@@ -388,38 +401,37 @@ export default async function ShipperLoadDetailPage({
               <div className="flex items-center gap-2">
                 <Package className="size-4 text-primary" />
                 <h3 className="text-xs font-bold tracking-wider uppercase">
-                  Cargo & Vehicle Specifications
+                  {t("cargoTitle")}
                 </h3>
               </div>
-              <span className="rounded border border-border bg-success-container/40 px-2 py-0.5 text-[10px] font-bold text-success">
-                CMR COMPLIANT
-              </span>
             </div>
             <div className="space-y-2 text-xs text-muted-foreground">
               {[
-                ["Commodity", load.cargoDescription],
+                [t("commodity"), load.cargoDescription],
                 [
-                  "Gross Weight",
-                  `${load.weightKg.toLocaleString("de-DE")} kg`,
+                  t("grossWeight"),
+                  t("weightWithUnit", {
+                    weight: load.weightKg.toLocaleString(locale),
+                  }),
                 ],
                 [
-                  "Pallets",
+                  t("palletsLabel"),
                   load.palletCount != null
-                    ? `${load.palletCount} units`
-                    : "—",
+                    ? t("palletCount", { count: load.palletCount })
+                    : tc("dash"),
                 ],
-                ["Vehicle class", formatStatus(load.requiredVehicleClass)],
+                [t("vehicleClass"), vehicleLabel],
                 [
-                  "Hazardous (ADR)",
-                  load.hazardous ? "Yes" : "None (standard freight)",
-                ],
-                [
-                  "Temperature",
-                  load.temperatureControl ? "Controlled" : "Ambient",
+                  t("hazardousAdr"),
+                  load.hazardous ? t("adrYes") : t("adrNo"),
                 ],
                 [
-                  "Target budget",
-                  target != null ? formatMoney(target) : "—",
+                  t("temperature"),
+                  load.temperatureControl ? t("tempControlled") : t("tempAmbient"),
+                ],
+                [
+                  t("yourTarget"),
+                  target != null ? formatMoney(target, "EUR", locale) : tc("dash"),
                 ],
               ].map(([label, value]) => (
                 <div
@@ -436,24 +448,20 @@ export default async function ShipperLoadDetailPage({
           </div>
 
           <div className="rounded-lg border border-border bg-card p-4 text-sm shadow-sm">
-            <p className="font-bold">Settlement</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Online escrow/Stripe is paused. Platform admin handles collection
-              and carrier payout offline after award. Carrier bid amounts are
-              not shown on the shipper side.
-            </p>
+            <p className="font-bold">{t("settlementTitle")}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t("settlement")}</p>
             {target != null ? (
               <p className="mt-2 text-xs font-semibold">
-                Your target: {formatMoney(target)}
+                {t("yourTarget")}: {formatMoney(target, "EUR", locale)}
               </p>
             ) : null}
           </div>
 
           <div className="flex items-center justify-between rounded-lg border border-success-container/40 bg-surface p-4 text-xs">
             <div>
-              <p className="font-bold">Frankfurt Dispatch Compliance Desk</p>
+              <p className="font-bold">{t("helpTitle")}</p>
               <p className="font-mono text-[11px] text-muted-foreground">
-                Hotline: +49 40 8221 490
+                {tc("officePhone")}
               </p>
             </div>
             <a
@@ -461,14 +469,13 @@ export default async function ShipperLoadDetailPage({
               className="inline-flex items-center gap-1 rounded border border-border bg-card px-3 py-1.5 text-xs font-bold transition-colors hover:bg-surface-low"
             >
               <Headset className="size-3.5" />
-              Call Desk
+              {tc("callOffice")}
             </a>
           </div>
 
           <div className="flex items-center gap-2 rounded-lg bg-surface-low px-3 py-2 text-[11px] text-muted-foreground">
             <ShieldCheck className="size-4 text-success" />
-            You see your target rate and the awarded carrier. Carrier offer
-            amounts stay with platform admin.
+            {t("offersStayWithTb")}
           </div>
         </div>
       </div>

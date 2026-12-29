@@ -174,35 +174,76 @@ export async function ingestWithToken(parsed: ParsedIngest) {
   const driver = await prisma.driver.findUnique({
     where: { ingestToken: parsed.token },
   });
-  if (!driver) return { ok: false as const, status: 401 as const, error: "Invalid token." };
-  if (driver.status === "SUSPENDED") {
-    return { ok: false as const, status: 403 as const, error: "Driver suspended." };
+
+  let userId: string | null = null;
+  let driverId: string | null = null;
+  let activeWhere:
+    | { driverId: string }
+    | { applicantUserId: string }
+    | null = null;
+
+  if (driver) {
+    if (driver.status === "SUSPENDED") {
+      return { ok: false as const, status: 403 as const, error: "Driver suspended." };
+    }
+    if (!driver.trackingEnabled) {
+      return { ok: false as const, status: 403 as const, error: "Tracking disabled." };
+    }
+    if (!driver.userId) {
+      return {
+        ok: false as const,
+        status: 400 as const,
+        error: "Driver has no login user — recreate driver.",
+      };
+    }
+    userId = driver.userId;
+    driverId = driver.id;
+    activeWhere = { driverId: driver.id };
+  } else {
+    const individual = await prisma.carrierIndividualProfile.findUnique({
+      where: { ingestToken: parsed.token },
+      select: {
+        userId: true,
+        trackingEnabled: true,
+        user: { select: { status: true } },
+      },
+    });
+    if (!individual) {
+      return { ok: false as const, status: 401 as const, error: "Invalid token." };
+    }
+    if (individual.user.status === "SUSPENDED") {
+      return { ok: false as const, status: 403 as const, error: "Driver suspended." };
+    }
+    if (!individual.trackingEnabled) {
+      return { ok: false as const, status: 403 as const, error: "Tracking disabled." };
+    }
+    userId = individual.userId;
+    activeWhere = { applicantUserId: individual.userId };
   }
-  if (!driver.trackingEnabled) {
-    return { ok: false as const, status: 403 as const, error: "Tracking disabled." };
-  }
-  if (!driver.userId) {
-    return {
-      ok: false as const,
-      status: 400 as const,
-      error: "Driver has no login user — recreate driver.",
-    };
+
+  if (!userId) {
+    return { ok: false as const, status: 401 as const, error: "Invalid token." };
   }
 
   // Attach active ASSIGNED / IN_TRANSIT load so trail + hover bind to the job
-  let loadId: string | null = null;
   const activeApp = await prisma.loadApplication.findFirst({
     where: {
       status: "ACCEPTED",
-      OR: [{ driverId: driver.id }, { applicantUserId: driver.userId }],
+      ...(activeWhere && "driverId" in activeWhere
+        ? {
+            OR: [
+              { driverId: activeWhere.driverId },
+              { applicantUserId: userId },
+            ],
+          }
+        : { applicantUserId: userId }),
       load: { status: { in: ["ASSIGNED", "IN_TRANSIT"] } },
     },
     select: { loadId: true },
     orderBy: { updatedAt: "desc" },
   });
-  loadId = activeApp?.loadId ?? null;
 
-  await recordDriverLocation(driver.userId, {
+  await recordDriverLocation(userId, {
     lat: parsed.lat,
     lng: parsed.lng,
     accuracyM: parsed.accuracyM,
@@ -211,10 +252,13 @@ export async function ingestWithToken(parsed: ParsedIngest) {
     altitudeM: parsed.altitudeM,
     source: parsed.source,
     recordedAt: parsed.recordedAt,
-    loadId,
+    loadId: activeApp?.loadId ?? null,
   });
 
-  return { ok: true as const, driverId: driver.id, userId: driver.userId };
+  const { markTraccarConfigured } = await import("@/lib/traccar-gate");
+  await markTraccarConfigured(userId);
+
+  return { ok: true as const, driverId, userId };
 }
 
 export function ingestCorsHeaders() {

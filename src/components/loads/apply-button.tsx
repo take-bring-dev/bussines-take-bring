@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Gavel } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
+import { translateApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
 type FleetOption = {
@@ -23,7 +25,7 @@ export function ApplyButton({
   routeLabel,
   loadRef,
   className,
-  label = "Place Bid / Counter Quote",
+  label,
   variant = "stitch",
   bidderKind = "carrier",
 }: {
@@ -34,11 +36,13 @@ export function ApplyButton({
   className?: string;
   label?: string;
   variant?: "default" | "stitch" | "secondary";
-  /** Drivers bid under their company; company admin is notified. */
   bidderKind?: "carrier" | "driver";
 }) {
   const router = useRouter();
   const { push } = useToast();
+  const t = useTranslations("carrier");
+  const tc = useTranslations("common");
+  const te = useTranslations("apiErrors");
   const [open, setOpen] = useState(false);
   const [price, setPrice] = useState(
     defaultPrice != null ? String(defaultPrice) : "",
@@ -110,30 +114,27 @@ export function ApplyButton({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Apply failed");
+        setError(translateApiError(te, data.error, t("applyFailed")));
         return;
       }
       setOpen(false);
       setMessage("");
-      push(
-        bidderKind === "driver"
-          ? "Bid submitted — your company was notified"
-          : "Offer submitted — shipper will award one carrier",
-        "success",
-      );
+      push(bidderKind === "driver" ? t("driverSent") : t("carrierSent"), "success");
       router.push(`/c/loads/${loadId}`);
       router.refresh();
     } catch {
-      setError("Network error");
+      setError(tc("networkError"));
     } finally {
       setLoading(false);
     }
   }
 
+  const triggerLabel = label || t("sendOffer");
+
   const trigger =
     variant === "default" ? (
       <Button size="sm" onClick={() => setOpen(true)}>
-        Apply
+        {triggerLabel}
       </Button>
     ) : (
       <button
@@ -151,7 +152,7 @@ export function ApplyButton({
         )}
       >
         <Gavel className="size-5" />
-        <span>{label}</span>
+        <span>{triggerLabel}</span>
       </button>
     );
 
@@ -161,20 +162,19 @@ export function ApplyButton({
       <Sheet
         open={open}
         onClose={() => setOpen(false)}
-        title="Submit Dispatch Quotation"
+        title={t("offerSheetTitle")}
         description={
           routeLabel
-            ? `${loadRef || "Load"} · ${routeLabel}`
-            : "Propose a net price — platform admin awards one carrier"
+            ? `${loadRef || ""} · ${routeLabel}`.replace(/^ · /, "")
+            : t("offerSheetHint")
         }
       >
         <div className="space-y-4">
           <p className="rounded-lg bg-surface-low px-3 py-2 text-xs text-muted-foreground">
-            Shipper target rate and identity stay private. Enter your all-in
-            offer only.
+            {t("offerPrivacy")}
           </p>
           <div className="space-y-2">
-            <Label htmlFor={`price-${loadId}`}>Your all-in freight offer (€ net)</Label>
+            <Label htmlFor={`price-${loadId}`}>{t("priceLabel")}</Label>
             <Input
               id={`price-${loadId}`}
               type="number"
@@ -189,7 +189,7 @@ export function ApplyButton({
           {showFleetAssign ? (
             <>
               <div className="space-y-2">
-                <Label htmlFor={`driver-${loadId}`}>Driver (optional)</Label>
+                <Label htmlFor={`driver-${loadId}`}>{t("driverOptional")}</Label>
                 <select
                   id={`driver-${loadId}`}
                   className="h-12 w-full rounded-md border border-border bg-background px-3 text-sm"
@@ -201,7 +201,7 @@ export function ApplyButton({
                     if (d?.vehicleId) setVehicleId(d.vehicleId);
                   }}
                 >
-                  <option value="">Assign later</option>
+                  <option value="">{t("assignLater")}</option>
                   {drivers.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.label}
@@ -210,14 +210,14 @@ export function ApplyButton({
                 </select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor={`vehicle-${loadId}`}>Truck (optional)</Label>
+                <Label htmlFor={`vehicle-${loadId}`}>{t("truckOptional")}</Label>
                 <select
                   id={`vehicle-${loadId}`}
                   className="h-12 w-full rounded-md border border-border bg-background px-3 text-sm"
                   value={vehicleId}
                   onChange={(e) => setVehicleId(e.target.value)}
                 >
-                  <option value="">Assign later</option>
+                  <option value="">{t("assignLater")}</option>
                   {vehicles.map((v) => (
                     <option key={v.id} value={v.id}>
                       {v.label}
@@ -228,15 +228,14 @@ export function ApplyButton({
             </>
           ) : bidderKind === "driver" ? (
             <p className="rounded-lg bg-surface-low px-3 py-2 text-xs text-muted-foreground">
-              Your bid is submitted for your company. Your company admin is
-              notified when you place an offer.
+              {t("driverBidHint")}
             </p>
           ) : null}
           <div className="space-y-2">
-            <Label htmlFor={`msg-${loadId}`}>Message (optional)</Label>
+            <Label htmlFor={`msg-${loadId}`}>{t("messageOptional")}</Label>
             <Input
               id={`msg-${loadId}`}
-              placeholder="Same-day pickup available"
+              placeholder={t("messagePlaceholder")}
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               className="h-12"
@@ -245,10 +244,10 @@ export function ApplyButton({
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           <div className="flex gap-2 pt-1">
             <Button className="flex-1" disabled={loading} onClick={() => void apply()}>
-              {loading ? "Transmitting…" : "Transmit Binding Bid"}
+              {loading ? t("sending") : t("sendOffer")}
             </Button>
             <Button variant="outline" className="flex-1" onClick={() => setOpen(false)}>
-              Cancel
+              {tc("cancel")}
             </Button>
           </div>
         </div>

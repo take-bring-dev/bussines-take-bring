@@ -2,21 +2,21 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import {
   Building2,
   ChevronLeft,
   ChevronRight,
   Eye,
-  FileText,
   Lock,
   Search,
   Shield,
   Scale,
   Timer,
-  Zap,
 } from "lucide-react";
 import { ApplyButton } from "@/components/loads/apply-button";
-import { formatStatus } from "@/lib/format";
+import { localeTag } from "@/lib/format";
+import { labelIfPresent } from "@/lib/i18n-labels";
 import { cn } from "@/lib/utils";
 
 export type CarrierBoardLoad = {
@@ -47,24 +47,6 @@ type SortKey = "departure" | "rate" | "created";
 
 const PAGE_SIZE = 4;
 
-function timeAgo(iso: string) {
-  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 48) return `${hrs}h ago`;
-  return `${Math.round(hrs / 24)}d ago`;
-}
-
-function formatWhen(iso: string) {
-  return new Date(iso).toLocaleString("de-DE", {
-    weekday: "short",
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 function hoursUntil(iso: string) {
   return (new Date(iso).getTime() - Date.now()) / 3_600_000;
 }
@@ -76,11 +58,43 @@ export function CarrierFreightBoard({
   loads: CarrierBoardLoad[];
   bidderKind?: "carrier" | "driver";
 }) {
+  const t = useTranslations("carrier");
+  const tc = useTranslations("common");
+  const tt = useTranslations("time");
+  const tv = useTranslations("vehicle");
+  const locale = useLocale();
+  const tag = localeTag(locale);
+
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<SortKey>("departure");
   const [mode, setMode] = useState<"all" | "ftl" | "ltl">("all");
   const [adrOnly, setAdrOnly] = useState(false);
   const [page, setPage] = useState(1);
+
+  function timeAgo(iso: string) {
+    const mins = Math.max(
+      0,
+      Math.round((Date.now() - new Date(iso).getTime()) / 60_000),
+    );
+    if (mins < 60) return tt("minutesAgo", { count: mins });
+    const hrs = Math.round(mins / 60);
+    if (hrs < 48) return tt("hoursAgo", { count: hrs });
+    return tt("daysAgo", { count: Math.round(hrs / 24) });
+  }
+
+  function formatWhen(iso: string) {
+    return new Date(iso).toLocaleString(tag, {
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+
+  function vehicleLabel(cls: string) {
+    return labelIfPresent(tv, cls, cls);
+  }
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -126,7 +140,6 @@ export function CarrierFreightBoard({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Filters */}
       <div className="flex flex-col gap-4 rounded-xl bg-card p-4 shadow-sm">
         <div className="grid grid-cols-1 items-center gap-2 md:grid-cols-12">
           <div className="relative flex items-center md:col-span-5">
@@ -138,16 +151,16 @@ export function CarrierFreightBoard({
                 setPage(1);
               }}
               className="h-10 w-full rounded-lg bg-surface-low pr-4 pl-10 text-sm outline-none transition-all placeholder:text-outline focus:bg-card focus:ring-2 focus:ring-primary"
-              placeholder="Search origin, destination, postal code..."
+              placeholder={t("searchLoads")}
               type="search"
             />
           </div>
           <div className="flex items-center rounded-lg bg-surface-low p-1 md:col-span-3">
             {(
               [
-                ["all", "All"],
-                ["ftl", "FTL"],
-                ["ltl", "LTL"],
+                ["all", t("filterAll")],
+                ["ftl", t("filterFull")],
+                ["ltl", t("filterPart")],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -177,20 +190,17 @@ export function CarrierFreightBoard({
               }}
               className="h-10 w-full cursor-pointer rounded-lg bg-surface-low px-3 text-sm font-medium outline-none"
             >
-              <option value="departure">Departure (Earliest First)</option>
-              <option value="created">Recently Posted</option>
-              <option value="rate">Most bids</option>
+              <option value="departure">{t("sortDeparture")}</option>
+              <option value="created">{t("sortCreated")}</option>
+              <option value="rate">{t("sortOffers")}</option>
             </select>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-[11px] tracking-wider text-muted-foreground uppercase">
-              Board:
-            </span>
             <span className="rounded-full bg-primary-container px-3 py-1 text-[11px] font-semibold text-on-primary-container">
-              All loads ({filtered.length})
+              {t("allLoadsCount", { count: filtered.length })}
             </span>
           </div>
           <label className="flex cursor-pointer items-center gap-2 select-none">
@@ -204,19 +214,18 @@ export function CarrierFreightBoard({
               className="size-4 rounded accent-[var(--brand-dark)]"
             />
             <span className="text-[11px] font-medium text-muted-foreground">
-              ADR Compliant Only
+              {t("hazardousOnly")}
             </span>
           </label>
         </div>
       </div>
 
-      {/* Cards */}
       <div className="flex flex-col gap-4">
         {!pageRows.length ? (
           <div className="rounded-xl bg-card p-10 text-center shadow-sm">
-            <p className="text-sm font-semibold">No open spot loads match</p>
+            <p className="text-sm font-semibold">{t("emptyBoardTitle")}</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              New shipper consignments appear here when published.
+              {t("emptyBoardBody")}
             </p>
           </div>
         ) : null}
@@ -246,25 +255,25 @@ export function CarrierFreightBoard({
                       {ref}
                     </span>
                     <span className="rounded bg-surface-high px-2 py-0.5 text-[11px] font-semibold">
-                      {formatStatus(load.requiredVehicleClass)}
+                      {vehicleLabel(load.requiredVehicleClass)}
                     </span>
                     <span className="inline-flex items-center gap-1 rounded bg-surface-high px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
                       <Lock className="size-3.5" />
-                      Shipper private
+                      {t("shipperPrivate")}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     {urgent ? (
                       <span className="flex items-center gap-1 rounded-full bg-error-container px-2.5 py-0.5 text-[11px] font-semibold text-destructive">
                         <span className="size-1.5 animate-ping rounded-full bg-destructive" />
-                        Urgent loading
+                        {t("urgentLoading")}
                       </span>
                     ) : null}
                     <span
                       className="text-[11px] text-muted-foreground"
                       suppressHydrationWarning
                     >
-                      Posted {timeAgo(load.createdAt)}
+                      {t("postedAgo", { ago: timeAgo(load.createdAt) })}
                     </span>
                   </div>
                 </div>
@@ -284,35 +293,33 @@ export function CarrierFreightBoard({
                         </span>
                       </div>
                       <span className="text-sm font-medium text-muted-foreground">
-                        Exact site unlocks on award
+                        {t("addressAfterAward")}
                       </span>
                       <span
                         className="mt-0.5 flex items-center gap-1 text-[11px] font-semibold text-primary"
                         suppressHydrationWarning
                       >
-                        Pickup: {formatWhen(load.pickupWindowStart)}
+                        {t("pickupAt", {
+                          when: formatWhen(load.pickupWindowStart),
+                        })}
                       </span>
                     </div>
                   </div>
 
                   <div className="flex flex-col items-center justify-center px-1 text-center md:col-span-4">
                     <span className="text-[11px] font-semibold text-muted-foreground">
-                      {load.weightKg.toLocaleString("de-DE")} kg ·{" "}
-                      {load.hazardous ? "ADR" : "Standard"}
+                      {load.weightKg.toLocaleString(tag)} {tc("kg")} ·{" "}
+                      {load.hazardous ? t("hazardousCargo") : t("standardCargo")}
                     </span>
                     <div className="my-1 flex w-full items-center gap-2">
                       <span className="size-2.5 shrink-0 rounded-full bg-primary" />
                       <div className="relative flex h-0.5 flex-1 items-center justify-center bg-outline">
                         <span className="bg-card px-2 text-[11px] text-muted-foreground">
-                          Spot corridor
+                          {t("route")}
                         </span>
                       </div>
                       <span className="size-2.5 shrink-0 rounded-full bg-primary-container" />
                     </div>
-                    <span className="flex items-center gap-1 text-[11px] font-medium text-success">
-                      <FileText className="size-3.5" />
-                      e-CMR Ready
-                    </span>
                   </div>
 
                   <div className="flex items-start gap-2 md:col-span-4">
@@ -329,13 +336,15 @@ export function CarrierFreightBoard({
                         </span>
                       </div>
                       <span className="text-sm font-medium text-muted-foreground">
-                        Exact site unlocks on award
+                        {t("addressAfterAward")}
                       </span>
                       <span
                         className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-muted-foreground"
                         suppressHydrationWarning
                       >
-                        Delivery: {formatWhen(load.deliveryWindowEnd)}
+                        {t("deliveryAt", {
+                          when: formatWhen(load.deliveryWindowEnd),
+                        })}
                       </span>
                     </div>
                   </div>
@@ -344,11 +353,13 @@ export function CarrierFreightBoard({
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <span className="flex items-center gap-1 rounded-md bg-surface-container px-2.5 py-1 text-[11px]">
                     <Scale className="size-4" />
-                    <strong>{load.weightKg.toLocaleString("de-DE")} kg</strong>
+                    <strong>
+                      {load.weightKg.toLocaleString(tag)} {tc("kg")}
+                    </strong>
                   </span>
                   {load.palletCount != null ? (
                     <span className="rounded-md bg-surface-container px-2.5 py-1 text-[11px]">
-                      <strong>{load.palletCount}</strong> pallets
+                      {t("palletsCount", { count: load.palletCount })}
                     </span>
                   ) : null}
                   <span className="rounded-md bg-surface-container px-2.5 py-1 text-[11px]">
@@ -356,40 +367,35 @@ export function CarrierFreightBoard({
                     {load.cargoDescription.length > 40 ? "…" : ""}
                   </span>
                   <span className="rounded-md bg-surface-high px-2 py-1 text-[11px] font-semibold text-muted-foreground uppercase">
-                    {load.hazardous ? "ADR" : "No ADR"}
+                    {load.hazardous ? t("hazardousCargo") : t("noHazardous")}
                   </span>
                 </div>
               </div>
 
-              {/* Bid box — shipper price hidden from carriers */}
               <div className="flex w-full shrink-0 flex-col justify-between gap-4 rounded-xl bg-surface-low p-4 xl:w-80">
                 <div>
                   <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span>Your bid</span>
+                    <span>{t("yourOffer")}</span>
                     <span className="flex items-center gap-0.5 font-semibold text-muted-foreground">
                       <Lock className="size-3.5" />
-                      Price hidden
+                      {t("priceHidden")}
                     </span>
                   </div>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    Submit your all-in freight offer. Shipper target is not shown
-                    on the board.
+                    {t("offerHint")}
                   </p>
 
                   <div className="mt-2 flex items-center justify-between rounded-lg bg-card p-2">
                     <div className="flex flex-col">
-                      <span className="text-[11px] text-muted-foreground">
-                        Competition
-                      </span>
                       <span className="text-base font-bold text-foreground">
-                        {load.offerCount} bid{load.offerCount === 1 ? "" : "s"}
+                        {t("offersCount", { count: load.offerCount })}
                       </span>
                     </div>
                     <div className="text-right">
                       {urgent ? (
                         <div className="flex items-center justify-end gap-0.5 text-[11px] font-semibold text-destructive">
                           <Timer className="size-3.5" />
-                          Urgent
+                          {t("urgent")}
                         </div>
                       ) : null}
                     </div>
@@ -399,7 +405,7 @@ export function CarrierFreightBoard({
                 <div className="flex flex-col gap-1.5">
                   {load.alreadyApplied ? (
                     <div className="flex h-11 items-center justify-center rounded-lg bg-success-container/50 text-sm font-bold text-success">
-                      Bid submitted
+                      {t("offerSent")}
                     </div>
                   ) : (
                     <ApplyButton
@@ -408,7 +414,6 @@ export function CarrierFreightBoard({
                       routeLabel={route}
                       loadRef={ref}
                       bidderKind={bidderKind}
-                      label="Place Bid / Counter Quote"
                     />
                   )}
                   <Link
@@ -416,7 +421,7 @@ export function CarrierFreightBoard({
                     className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-card text-xs font-medium transition-colors hover:bg-surface-high"
                   >
                     <Eye className="size-[18px]" />
-                    {load.alreadyApplied ? "View bid" : "View load"}
+                    {load.alreadyApplied ? t("viewOffer") : t("viewLoad")}
                   </Link>
                 </div>
               </div>
@@ -425,17 +430,13 @@ export function CarrierFreightBoard({
         })}
       </div>
 
-      {/* Pagination */}
       <div className="flex flex-col items-center justify-between gap-4 rounded-xl bg-card p-4 shadow-sm sm:flex-row">
         <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full bg-primary" />
-            Live Board Sync Active
-          </span>
-          <span className="h-3 w-px bg-outline" />
           <span>
-            Showing <strong>{pageRows.length}</strong> of{" "}
-            <strong>{filtered.length}</strong> available spot loads
+            {t("showingLoads", {
+              shown: pageRows.length,
+              total: filtered.length,
+            })}
           </span>
         </div>
         <div className="flex items-center gap-1">
@@ -446,7 +447,7 @@ export function CarrierFreightBoard({
             className="flex h-9 items-center gap-1 rounded-lg bg-surface-low px-3 text-[11px] font-medium disabled:opacity-50"
           >
             <ChevronLeft className="size-4" />
-            Previous
+            {t("previous")}
           </button>
           {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => i + 1).map(
             (n) => (
@@ -471,29 +472,28 @@ export function CarrierFreightBoard({
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             className="flex h-9 items-center gap-1 rounded-lg bg-surface-low px-3 text-[11px] font-medium disabled:opacity-50"
           >
-            Next
+            {t("next")}
             <ChevronRight className="size-4" />
           </button>
         </div>
       </div>
 
-      {/* Trust strip */}
       <div className="grid grid-cols-1 gap-4 py-1 md:grid-cols-3">
         {[
           {
             icon: Building2,
-            title: "Admin-mediated settlement",
-            body: "After award, Take & Bring settles with shipper and carrier offline. Online escrow is paused.",
+            title: t("trustPayTitle"),
+            body: t("trustPayBody"),
           },
           {
             icon: Shield,
-            title: "UN/ECE Geneva e-CMR",
-            body: "Digital proof-of-delivery signatures across European jurisdictions.",
+            title: t("trustChoiceTitle"),
+            body: t("trustChoiceBody"),
           },
           {
-            icon: Zap,
-            title: "EU Cabotage Compliant",
-            body: "Tracking under Regulation (EC) 1072/2009 with audit-ready logs.",
+            icon: Lock,
+            title: t("trustAddressTitle"),
+            body: t("trustAddressBody"),
           },
         ].map((item) => (
           <div

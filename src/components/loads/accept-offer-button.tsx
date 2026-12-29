@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
+import { translateApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
 export function AcceptOfferButton({
@@ -15,7 +17,7 @@ export function AcceptOfferButton({
   priceLabel,
   disabled,
   className,
-  label = "Award & Accept Bid",
+  label,
   variant = "stitch",
 }: {
   loadId: string;
@@ -29,9 +31,13 @@ export function AcceptOfferButton({
 }) {
   const router = useRouter();
   const { push } = useToast();
+  const t = useTranslations("admin");
+  const tc = useTranslations("common");
+  const te = useTranslations("apiErrors");
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const buttonLabel = label || t("assign");
 
   async function accept() {
     setError(null);
@@ -44,14 +50,14 @@ export function AcceptOfferButton({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Accept failed");
+        setError(translateApiError(te, data.error, t("acceptFailed")));
         return;
       }
       setOpen(false);
-      push("Offer awarded — shipper & carrier notified", "success");
+      push(t("awardSuccess"), "success");
       router.refresh();
     } catch {
-      setError("Network error");
+      setError(tc("networkError"));
     } finally {
       setLoading(false);
     }
@@ -61,7 +67,7 @@ export function AcceptOfferButton({
     return (
       <>
         <Button size="sm" disabled={disabled} onClick={() => setOpen(true)}>
-          Award
+          {t("award")}
         </Button>
         <ConfirmSheet
           open={open}
@@ -91,7 +97,7 @@ export function AcceptOfferButton({
         )}
       >
         {variant !== "outline" ? <Check className="size-4" strokeWidth={2.5} /> : null}
-        <span>{loading ? "Awarding…" : label}</span>
+        <span>{loading ? t("awarding") : buttonLabel}</span>
       </button>
       <ConfirmSheet
         open={open}
@@ -123,29 +129,26 @@ function ConfirmSheet({
   loading: boolean;
   onConfirm: () => void;
 }) {
+  const t = useTranslations("admin");
+  const tc = useTranslations("common");
+  const name = carrierName || t("thisCarrier");
+
   return (
-    <Sheet open={open} onClose={onClose} title="Award this carrier?">
+    <Sheet open={open} onClose={onClose} title={t("awardThis")}>
       <p className="text-sm text-muted-foreground">
-        Award{" "}
-        <span className="font-semibold text-foreground">
-          {carrierName || "this carrier"}
-        </span>
-        {priceLabel ? (
-          <>
-            {" "}
-            at <span className="font-semibold text-foreground">{priceLabel}</span>
-          </>
-        ) : null}
-        . All other pending offers will be rejected. Settlement is handled offline
-        by the platform (no escrow).
+        {priceLabel
+          ? t("awardBody", { name, price: priceLabel })
+          : t("awardBody", { name, price: "—" })}
+        {" "}
+        {tc("offlinePayment")}
       </p>
       {error ? <p className="mt-3 text-sm text-destructive">{error}</p> : null}
       <div className="mt-5 flex gap-2">
         <Button className="flex-1" disabled={loading} onClick={onConfirm}>
-          {loading ? "Awarding…" : "Confirm award"}
+          {loading ? t("awarding") : t("confirmAward")}
         </Button>
         <Button variant="outline" className="flex-1" onClick={onClose}>
-          Cancel
+          {tc("cancel")}
         </Button>
       </div>
     </Sheet>

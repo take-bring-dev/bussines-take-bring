@@ -1,43 +1,46 @@
+"use client";
+
 import Link from "next/link";
 import { Factory, Truck, UserRound } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { AuthSplitShell } from "@/components/auth/auth-split-shell";
 
-const roles = [
-  {
-    href: "/register/shipper",
-    icon: Factory,
-    title: "Shipper",
-    subtitle: "Post loads & award freight",
-  },
-  {
-    href: "/register/carrier/company",
-    icon: Truck,
-    title: "Carrier company",
-    subtitle: "Bid with your fleet",
-  },
-  {
-    href: "/register/carrier/individual",
-    icon: UserRound,
-    title: "Carrier individual",
-    subtitle: "Owner-operator bidding",
-  },
-] as const;
-
 export function RegisterHub() {
+  const t = useTranslations("auth");
+
+  const roles = [
+    {
+      href: "/register/shipper",
+      icon: Factory,
+      title: t("shipper"),
+      subtitle: t("shipperHint"),
+    },
+    {
+      href: "/register/carrier/company",
+      icon: Truck,
+      title: t("carrierCompany"),
+      subtitle: t("carrierCompanyHint"),
+    },
+    {
+      href: "/register/carrier/individual",
+      icon: UserRound,
+      title: t("carrierIndividual"),
+      subtitle: t("carrierIndividualHint"),
+    },
+  ] as const;
+
   return (
     <AuthSplitShell
-      panelTitle="Hello, Friend!"
-      panelBody={"Enter your personal details\nand start your journey with us"}
+      panelTitle={t("panelHelloTitle")}
+      panelBody={t("panelHelloBody")}
       panelCtaHref="/"
-      panelCtaLabel="SIGN IN"
+      panelCtaLabel={t("panelSignInCta")}
     >
       <div className="flex w-full max-w-[310px] flex-col items-center">
         <h2 className="mb-1.5 text-[2rem] font-bold text-[#556500] lowercase">
-          create account
+          {t("createAccount")}
         </h2>
-        <p className="mb-8 text-[0.88rem] text-[#454836]">
-          Register a new account to get started
-        </p>
+        <p className="mb-5 text-[0.88rem] text-[#454836]">{t("registerHint")}</p>
 
         <ul className="flex w-full flex-col gap-3">
           {roles.map((role) => {
@@ -66,12 +69,12 @@ export function RegisterHub() {
         </ul>
 
         <p className="mt-4 text-[0.82rem] text-[#454836]">
-          Already have an account?
+          {t("alreadyAccount")}
           <Link
             href="/"
             className="ml-1 font-semibold text-[#556500] hover:underline"
           >
-            sign in
+            {t("signIn")}
           </Link>
         </p>
       </div>

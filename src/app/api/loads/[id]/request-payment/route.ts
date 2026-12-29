@@ -25,6 +25,10 @@ export async function POST(
   const blocked = await kycForbiddenResponse(auth.user);
   if (blocked) return blocked;
 
+  const { traccarForbiddenResponse } = await import("@/lib/traccar-gate");
+  const traccarBlocked = await traccarForbiddenResponse(auth.user);
+  if (traccarBlocked) return traccarBlocked;
+
   const { id: loadId } = await context.params;
 
   const load = await prisma.load.findUnique({
@@ -92,18 +96,14 @@ export async function POST(
   await notifyUser({
     userId: load.shipperId,
     type: "escrow.payment_requested",
-    title: awaiting
-      ? "Carrier requests escrow payment"
-      : "Carrier requests settlement attention",
-    body: awaiting
-      ? `Please fund ${amountLabel} for the in-transit load.`
-      : `Load is in transit (${amountLabel} held). Delivery will release funds.`,
+    title: "Delivery update",
+    body: "The carrier asked for a payment update on this load.",
     payload: {
       loadId,
       escrowId: load.escrow.id,
       escrowStatus: load.escrow.status,
     },
-    href: "/s/billing",
+    href: `/s/loads/${loadId}`,
   });
 
   await prisma.auditLog.create({

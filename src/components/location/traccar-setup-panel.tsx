@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Copy, ExternalLink, QrCode, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
@@ -17,20 +18,22 @@ export type TraccarSetupCreds = {
 
 export function TraccarSetupPanel({
   creds,
-  title = "Open Traccar (auto-fill)",
+  title,
 }: {
   creds: TraccarSetupCreds;
   title?: string;
 }) {
   const { push } = useToast();
+  const t = useTranslations("gps");
   const token = creds.deviceIdentifier || creds.token;
+  const heading = title || t("openTraccar");
 
   async function copy(text: string, label: string) {
     try {
       await navigator.clipboard.writeText(text);
-      push(`${label} copied`, "success");
+      push(t("copied", { label }), "success");
     } catch {
-      push("Copy failed", "error");
+      push(t("copyFailed"), "error");
     }
   }
 
@@ -43,9 +46,7 @@ export function TraccarSetupPanel({
   return (
     <div className="space-y-3">
       <p className="rounded-md border border-border bg-surface-low px-2.5 py-2 text-[11px] text-muted-foreground">
-        Phone must use a <strong className="text-foreground">public</strong>{" "}
-        Server URL (production), not localhost — otherwise shipper/admin maps
-        stay empty.
+        {t("publicUrlHint")}
       </p>
 
       <Button
@@ -54,14 +55,14 @@ export function TraccarSetupPanel({
         onClick={openTraccar}
       >
         <Smartphone className="size-4" />
-        {title}
+        {heading}
       </Button>
 
       <div className="flex flex-wrap items-start gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={creds.qrUrl}
-          alt="Traccar config QR"
+          alt={t("qrAlt")}
           width={120}
           height={120}
           className="rounded-lg border border-border bg-white p-1"
@@ -69,11 +70,11 @@ export function TraccarSetupPanel({
         <div className="min-w-0 flex-1 space-y-2 text-[11px] text-muted-foreground">
           <p className="inline-flex items-center gap-1 font-semibold text-foreground">
             <QrCode className="size-3.5" />
-            Scan with phone if one-tap fails
+            {t("scanIfFail")}
           </p>
           <ol className="list-decimal space-y-1 pl-4">
             <li>
-              Install{" "}
+              {t("install")}{" "}
               <a
                 className="font-semibold text-brand-hover underline"
                 href={creds.storeUrl}
@@ -83,9 +84,9 @@ export function TraccarSetupPanel({
                 Traccar Client
               </a>
             </li>
-            <li>Tap the lime button (autofills URL + device id)</li>
-            <li>Allow location Always · unrestricted battery</li>
-            <li>Start the service — keeps GPS when TBD is closed</li>
+            <li>{t("tapButton")}</li>
+            <li>{t("allowAlways")}</li>
+            <li>{t("startService")}</li>
           </ol>
           <a
             href={creds.storeUrl}
@@ -93,25 +94,28 @@ export function TraccarSetupPanel({
             rel="noreferrer"
             className="inline-flex items-center gap-1 font-medium text-brand-hover underline"
           >
-            Get Traccar Client <ExternalLink className="size-3" />
+            {t("getClient")} <ExternalLink className="size-3" />
           </a>
         </div>
       </div>
 
       <Field
-        label="Server URL"
+        label={t("serverUrl")}
         value={creds.serverUrl}
-        onCopy={() => void copy(creds.serverUrl, "Server URL")}
+        copyLabel={t("copy")}
+        onCopy={() => void copy(creds.serverUrl, t("serverUrl"))}
       />
       <Field
-        label="Device identifier"
+        label={t("deviceId")}
         value={token}
-        onCopy={() => void copy(token, "Device id")}
+        copyLabel={t("copy")}
+        onCopy={() => void copy(token, t("deviceId"))}
       />
       <Field
-        label="GPS Logger URL (Android)"
+        label={t("loggerUrl")}
         value={creds.gpsLoggerUrl}
-        onCopy={() => void copy(creds.gpsLoggerUrl, "Logger URL")}
+        copyLabel={t("copy")}
+        onCopy={() => void copy(creds.gpsLoggerUrl, t("loggerUrl"))}
       />
     </div>
   );
@@ -120,10 +124,12 @@ export function TraccarSetupPanel({
 function Field({
   label,
   value,
+  copyLabel,
   onCopy,
 }: {
   label: string;
   value: string;
+  copyLabel: string;
   onCopy: () => void;
 }) {
   return (
@@ -136,7 +142,7 @@ function Field({
           className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
         >
           <Copy className="size-3" />
-          Copy
+          {copyLabel}
         </button>
       </div>
       <p className="break-all font-mono text-[10px] leading-relaxed text-muted-foreground">

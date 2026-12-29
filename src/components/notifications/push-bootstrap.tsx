@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Bell, X } from "lucide-react";
 import {
   isPushSupported,
@@ -15,12 +16,10 @@ import { useToast } from "@/components/ui/toast";
 
 const SESSION_KEY = "tbd-push-prompt-shown";
 
-/**
- * Invisible bootstrap: registers FCM when already granted, shows a one-time
- * allow dialog after login when permission is still "default". No header button.
- */
 export function PushBootstrap() {
   const { push } = useToast();
+  const t = useTranslations("notifications");
+  const tc = useTranslations("common");
   const [askOpen, setAskOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -35,11 +34,11 @@ export function PushBootstrap() {
     if (Notification.permission !== "default") return;
     if (sessionStorage.getItem(SESSION_KEY) === "1") return;
 
-    const t = window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
       sessionStorage.setItem(SESSION_KEY, "1");
       setAskOpen(true);
     }, 900);
-    return () => window.clearTimeout(t);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -56,19 +55,16 @@ export function PushBootstrap() {
     try {
       const res = await requestAndRegisterPush();
       if (res.ok) {
-        push("Notifications enabled", "success");
+        push(t("enabled"), "success");
         setAskOpen(false);
       } else if (res.reason === "denied") {
-        push("Notifications blocked — enable later in Settings", "error");
+        push(t("blocked"), "error");
         setAskOpen(false);
       } else if (res.reason === "unsupported") {
-        push(
-          "Push not supported here. On iPhone: Add to Home Screen first.",
-          "error",
-        );
+        push(t("unsupported"), "error");
         setAskOpen(false);
       } else {
-        push("Could not enable notifications", "error");
+        push(t("enableFailed"), "error");
       }
     } finally {
       setBusy(false);
@@ -82,20 +78,20 @@ export function PushBootstrap() {
       <button
         type="button"
         className="absolute inset-0 bg-[#1A1F16]/40"
-        aria-label="Dismiss"
+        aria-label={t("dismiss")}
         onClick={() => setAskOpen(false)}
       />
       <div
         role="dialog"
         aria-modal
-        aria-label="Enable notifications"
+        aria-label={t("allowTitle")}
         className="relative z-10 w-full max-w-md rounded-t-2xl border border-border bg-card p-5 shadow-2xl sm:rounded-2xl pb-[max(1.25rem,env(safe-area-inset-bottom))]"
       >
         <button
           type="button"
           onClick={() => setAskOpen(false)}
           className="absolute top-3 right-3 rounded-lg p-1.5 text-muted-foreground hover:bg-surface-low"
-          aria-label="Close"
+          aria-label={tc("close")}
         >
           <X className="size-4" />
         </button>
@@ -104,11 +100,8 @@ export function PushBootstrap() {
             <Bell className="size-5" />
           </span>
           <div>
-            <p className="text-base font-bold">Allow notifications?</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Get alerts for bids, awards, escrow, and delivery updates on this
-              device. You can change this anytime in Settings.
-            </p>
+            <p className="text-base font-bold">{t("allowTitle")}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t("allowBody")}</p>
           </div>
         </div>
         <div className="mt-5 flex flex-col gap-2 sm:flex-row">
@@ -118,14 +111,14 @@ export function PushBootstrap() {
             onClick={() => void allow()}
             className="inline-flex h-11 flex-1 items-center justify-center rounded-lg bg-primary-container text-sm font-bold text-on-primary-container disabled:opacity-50"
           >
-            {busy ? "Enabling…" : "Allow notifications"}
+            {busy ? t("enabling") : t("allow")}
           </button>
           <button
             type="button"
             onClick={() => setAskOpen(false)}
             className="inline-flex h-11 flex-1 items-center justify-center rounded-lg border border-border text-sm font-semibold"
           >
-            Not now
+            {tc("notNow")}
           </button>
         </div>
       </div>

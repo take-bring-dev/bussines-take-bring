@@ -1,75 +1,105 @@
 import { NextResponse } from "next/server";
 import { requireRoles } from "@/lib/auth/session";
-import {
-  ensureDriverIngestToken,
-  getDriverGpsStatus,
-  GPS_FRESH_MS,
-} from "@/lib/driver-gps";
+import { ensureDriverIngestToken, GPS_FRESH_MS } from "@/lib/driver-gps";
 import { buildTraccarSetupBundle, hashTokenHint } from "@/lib/location-ingest";
 import { prisma } from "@/lib/db";
+import {
+  ensureIndividualIngestToken,
+  getTraccarGateStatus,
+} from "@/lib/traccar-gate";
 
-/** Driver self-service: GPS readiness + Traccar autofill credentials. */
+async function revealToken(user: { id: string; role: string }, rotate: boolean) {
+  if (user.role === "CARRIER_DRIVER") {
+    const status = await getTraccarGateStatus(user);
+    if (!status.driverId) return null;
+    const ensured = await ensureDriverIngestToken(status.driverId, { rotate });
+    return ensured?.token ?? null;
+  }
+
+  const ensured = await ensureIndividualIngestToken(user.id, { rotate });
+  return ensured?.token ?? null;
+}
+
+/** Driver self-service: Traccar readiness and autofill credentials. */
 export async function GET() {
-  const auth = await requireRoles("CARRIER_DRIVER");
+  const auth = await requireRoles("CARRIER_DRIVER", "CARRIER_INDIVIDUAL");
   if (!auth.ok) {
     return NextResponse.json({ error: "Unauthorized" }, { status: auth.status });
   }
 
-  let status = await getDriverGpsStatus(auth.user.id);
-  if (!status.driverId) {
+  let status = await getTraccarGateStatus(auth.user);
+  if (auth.user.role === "CARRIER_DRIVER" && !status.driverId) {
     return NextResponse.json(
       { error: "No fleet driver profile linked to this login." },
       { status: 404 },
     );
   }
 
-  // Auto-create token if missing so one-tap setup always works
-  let revealedToken: string | null = null;
-  if (!status.hasToken) {
-    const ensured = await ensureDriverIngestToken(status.driverId);
-    revealedToken = ensured?.token ?? null;
-    status = await getDriverGpsStatus(auth.user.id);
-  } else {
-    const driver = await prisma.driver.findUnique({
-      where: { id: status.driverId },
-      select: { ingestToken: true },
-    });
-    revealedToken = driver?.ingestToken ?? null;
+  const token = status.hasToken
+    ? status.token
+    : await revealToken(auth.user, false);
+  if (!token) {
+    return NextResponse.json(
+      { error: "Could not create token." },
+      { status: 500 },
+    );
   }
 
-  const gps = revealedToken ? buildTraccarSetupBundle(revealedToken) : null;
+  status = await getTraccarGateStatus(auth.user);
+  const gps = buildTraccarSetupBundle(token);
+  const latest = await prisma.driverLocationLatest.findUnique({
+    where: { userId: auth.user.id },
+    select: { recordedAt: true, source: true },
+  });
+  const lastPingAt = latest?.recordedAt?.toISOString() ?? null;
+  const fresh = latest
+    ? Date.now() - latest.recordedAt.getTime() <= GPS_FRESH_MS
+    : false;
 
   return NextResponse.json({
-    ...status,
+    configured: status.configured,
+    configuredAt: status.configuredAt,
+    hasToken: true,
+    trackingEnabled: status.trackingEnabled,
+    needsSetup: !status.configured,
+    lastPingAt,
+    lastSource: latest?.source ?? null,
+    fresh,
     freshWindowMs: GPS_FRESH_MS,
-    tokenHint: revealedToken ? hashTokenHint(revealedToken) : null,
+    tokenHint: hashTokenHint(token),
     gps,
   });
 }
 
-/** Rotate own token (driver). */
+/** Rotate own token (company driver or individual driver). */
 export async function POST(request: Request) {
-  const auth = await requireRoles("CARRIER_DRIVER");
+  const auth = await requireRoles("CARRIER_DRIVER", "CARRIER_INDIVIDUAL");
   if (!auth.ok) {
     return NextResponse.json({ error: "Unauthorized" }, { status: auth.status });
   }
 
   const body = (await request.json().catch(() => ({}))) as { rotate?: boolean };
-  const status = await getDriverGpsStatus(auth.user.id);
-  if (!status.driverId) {
-    return NextResponse.json({ error: "No driver profile." }, { status: 404 });
+  if (auth.user.role === "CARRIER_DRIVER") {
+    const status = await getTraccarGateStatus(auth.user);
+    if (!status.driverId) {
+      return NextResponse.json({ error: "No driver profile." }, { status: 404 });
+    }
   }
 
-  const ensured = await ensureDriverIngestToken(status.driverId, {
-    rotate: body.rotate !== false,
-  });
-  if (!ensured) {
+  const token = await revealToken(auth.user, body.rotate !== false);
+  if (!token) {
     return NextResponse.json({ error: "Could not create token." }, { status: 500 });
   }
 
+  const status = await getTraccarGateStatus(auth.user);
   return NextResponse.json({
     ok: true,
-    gps: buildTraccarSetupBundle(ensured.token),
-    status: await getDriverGpsStatus(auth.user.id),
+    gps: buildTraccarSetupBundle(token),
+    status: {
+      configured: status.configured,
+      configuredAt: status.configuredAt,
+      hasToken: status.hasToken,
+      needsSetup: !status.configured,
+    },
   });
 }

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { ShipperChrome } from "@/components/layout/shipper-chrome";
 import { getSessionUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
@@ -26,11 +27,12 @@ export default async function ShipperLayout({
     }),
   ]);
 
+  const tNav = await getTranslations("nav");
   const companyName =
     profile?.companyName?.trim() ||
     user.name ||
     user.email.split("@")[0] ||
-    "Shipper";
+    tNav("shipperRole");
 
   return (
     <ShipperChrome

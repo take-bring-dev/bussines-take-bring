@@ -10,6 +10,7 @@ import {
   Truck,
   XCircle,
 } from "lucide-react";
+import { getLocale, getTranslations } from "next-intl/server";
 import { ApplyButton } from "@/components/loads/apply-button";
 import { AssignFleetPanel } from "@/components/loads/assign-fleet-panel";
 import { CarrierLoadStatusActions } from "@/components/loads/carrier-load-status-actions";
@@ -18,7 +19,8 @@ import { DriverLiveMap } from "@/components/location/driver-live-map";
 import { getSessionUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { getCompanyForAdmin, getDriverForUser } from "@/lib/fleet";
-import { formatMoney, formatStatus, formatWindow } from "@/lib/format";
+import { formatMoney, formatWindow, localeTag } from "@/lib/format";
+import { labelIfPresent } from "@/lib/i18n-labels";
 import { cn } from "@/lib/utils";
 
 const CARRIER_ROLES = [
@@ -34,15 +36,6 @@ const OPEN_BOARD_STATUSES = [
   "OFFER_SELECTED",
 ] as const;
 
-function timeAgo(date: Date) {
-  const mins = Math.max(0, Math.round((Date.now() - date.getTime()) / 60_000));
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 48) return `${hrs}h ago`;
-  return `${Math.round(hrs / 24)}d ago`;
-}
-
-/** Operational fields carriers need — never shipper account or target rate. */
 const LOAD_SELECT = {
   id: true,
   reference: true,
@@ -85,6 +78,39 @@ export default async function CarrierBidDetailPage({
   }
 
   const { id } = await params;
+  const t = await getTranslations("carrier");
+  const tc = await getTranslations("common");
+  const ts = await getTranslations("status");
+  const tt = await getTranslations("time");
+  const tv = await getTranslations("vehicle");
+  const locale = await getLocale();
+  const tag = localeTag(locale);
+  const isDriver = user.role === "CARRIER_DRIVER";
+
+  function timeAgo(date: Date) {
+    const mins = Math.max(0, Math.round((Date.now() - date.getTime()) / 60_000));
+    if (mins < 60) return tt("minutesAgo", { count: mins });
+    const hrs = Math.round(mins / 60);
+    if (hrs < 48) return tt("hoursAgo", { count: hrs });
+    return tt("daysAgo", { count: Math.round(hrs / 24) });
+  }
+
+  function statusLabel(status: string) {
+    return ts.has(status as "DRAFT") ? ts(status as "DRAFT") : status;
+  }
+
+  function vehicleLabel(cls: string) {
+    return labelIfPresent(tv, cls, cls);
+  }
+
+  function applicantLabel(type: string) {
+    if (type === "COMPANY" || type === "CARRIER_COMPANY") return t("applicantCompany");
+    if (type === "INDIVIDUAL" || type === "CARRIER_INDIVIDUAL") {
+      return t("applicantIndividual");
+    }
+    if (type === "DRIVER" || type === "CARRIER_DRIVER") return t("applicantDriver");
+    return labelIfPresent(tv, type, type);
+  }
 
   const [company, driverRow] = await Promise.all([
     user.role === "CARRIER_COMPANY_ADMIN"
@@ -141,11 +167,25 @@ export default async function CarrierBidDetailPage({
   ).includes(load.status);
 
   if (!bid && !onOpenBoard) notFound();
-  if (!bid && user.role === "CARRIER_DRIVER") notFound();
+  if (!bid && isDriver) notFound();
 
   const ref = load.reference || `TB-${load.id.slice(0, 8).toUpperCase()}`;
   const routeLabel = `${load.pickupCity} → ${load.deliveryCity}`;
   const won = bid?.status === "ACCEPTED";
+  const boardHref = isDriver ? "/c/loads" : "/c";
+  const listHref = "/c/loads";
+
+  const cargoRows: [string, string][] = [
+    [t("commodity"), load.cargoDescription],
+    [t("grossWeight"), `${load.weightKg.toLocaleString(tag)} ${tc("kg")}`],
+    [t("pallets"), load.palletCount != null ? `${load.palletCount}` : "—"],
+    [t("vehicleClass"), vehicleLabel(load.requiredVehicleClass)],
+    [t("hazardousAdr"), load.hazardous ? tc("yes") : tc("no")],
+    [
+      t("temperature"),
+      load.temperatureControl ? t("tempControlled") : t("tempAmbient"),
+    ],
+  ];
 
   if (!bid) {
     return (
@@ -153,8 +193,8 @@ export default async function CarrierBidDetailPage({
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div>
             <nav className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-              <Link href="/c" className="hover:underline">
-                Freight Board
+              <Link href={boardHref} className="hover:underline">
+                {t("boardTitle")}
               </Link>
               <span>›</span>
               <span className="font-mono font-semibold text-foreground">{ref}</span>
@@ -164,21 +204,21 @@ export default async function CarrierBidDetailPage({
                 {ref}
               </h1>
               <span className="rounded border border-border bg-card px-2 py-0.5 text-xs text-muted-foreground">
-                {formatStatus(load.status)}
+                {statusLabel(load.status)}
               </span>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
               {load.pickupCity} ({load.pickupCountry}) → {load.deliveryCity} (
-              {load.deliveryCountry}) · {load.weightKg.toLocaleString("de-DE")}{" "}
-              kg
+              {load.deliveryCountry}) · {load.weightKg.toLocaleString(tag)}{" "}
+              {tc("kg")}
             </p>
           </div>
           <Link
-            href="/c"
+            href={boardHref}
             className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-semibold text-muted-foreground shadow-sm transition-colors hover:bg-surface-low"
           >
             <ArrowLeft className="size-4" />
-            Back to board
+            {t("backToBoard")}
           </Link>
         </div>
 
@@ -188,14 +228,11 @@ export default async function CarrierBidDetailPage({
               <div className="flex items-center gap-2 border-b border-border pb-3">
                 <Truck className="size-4 text-primary" />
                 <h2 className="text-xs font-bold tracking-wider uppercase">
-                  Place your bid
+                  {t("sendOfferTitle")}
                 </h2>
               </div>
               <p className="mt-3 text-sm text-muted-foreground">
-                Shipper identity and target rate stay private. Submit an all-in
-                freight offer for{" "}
-                <strong className="text-foreground">{routeLabel}</strong>. Exact
-                site details unlock after platform award.
+                {t("sendOfferBody", { route: routeLabel })}
               </p>
               <div className="mt-4">
                 <ApplyButton
@@ -204,7 +241,6 @@ export default async function CarrierBidDetailPage({
                   routeLabel={routeLabel}
                   loadRef={ref}
                   bidderKind="carrier"
-                  label="Place Bid / Counter Quote"
                 />
               </div>
             </div>
@@ -216,7 +252,7 @@ export default async function CarrierBidDetailPage({
                 <div className="flex items-center gap-2">
                   <Route className="size-4 text-primary" />
                   <h3 className="text-xs font-bold tracking-wider uppercase">
-                    Corridor
+                    {t("route")}
                   </h3>
                 </div>
                 <span className="rounded border border-border bg-success-container/40 px-2 py-0.5 font-mono text-[11px] font-bold text-primary">
@@ -233,16 +269,16 @@ export default async function CarrierBidDetailPage({
                       {load.pickupCountry}-{load.pickupZip} {load.pickupCity}
                     </span>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      Exact site unlocks on award
+                      {t("addressAfterAward")}
                     </p>
                     <p className="mt-1 font-mono text-[11px]">
-                      Pickup:{" "}
-                      <strong>
-                        {formatWindow(
+                      {t("pickupAt", {
+                        when: formatWindow(
                           load.pickupWindowStart,
                           load.pickupWindowEnd,
-                        )}
-                      </strong>
+                          locale,
+                        ),
+                      })}
                     </p>
                   </div>
                 </div>
@@ -250,7 +286,7 @@ export default async function CarrierBidDetailPage({
                   <div className="ml-2.5 h-6 w-0.5 bg-outline" />
                   <MapPin className="size-3.5 text-muted-foreground" />
                   <span className="font-mono text-[11px] text-muted-foreground">
-                    Spot corridor transit
+                    {t("route")}
                   </span>
                 </div>
                 <div className="flex items-start gap-3">
@@ -263,16 +299,16 @@ export default async function CarrierBidDetailPage({
                       {load.deliveryCity}
                     </span>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      Exact site unlocks on award
+                      {t("addressAfterAward")}
                     </p>
                     <p className="mt-1 font-mono text-[11px]">
-                      Delivery:{" "}
-                      <strong>
-                        {formatWindow(
+                      {t("deliveryAt", {
+                        when: formatWindow(
                           load.deliveryWindowStart,
                           load.deliveryWindowEnd,
-                        )}
-                      </strong>
+                          locale,
+                        ),
+                      })}
                     </p>
                   </div>
                 </div>
@@ -283,27 +319,11 @@ export default async function CarrierBidDetailPage({
               <div className="flex items-center gap-2 border-b border-border pb-3">
                 <Package className="size-4 text-primary" />
                 <h3 className="text-xs font-bold tracking-wider uppercase">
-                  Cargo & vehicle
+                  {t("cargoVehicle")}
                 </h3>
               </div>
               <div className="space-y-2 text-xs text-muted-foreground">
-                {[
-                  ["Commodity", load.cargoDescription],
-                  [
-                    "Gross weight",
-                    `${load.weightKg.toLocaleString("de-DE")} kg`,
-                  ],
-                  [
-                    "Pallets",
-                    load.palletCount != null ? `${load.palletCount}` : "—",
-                  ],
-                  ["Vehicle class", formatStatus(load.requiredVehicleClass)],
-                  ["Hazardous (ADR)", load.hazardous ? "Yes" : "No"],
-                  [
-                    "Temperature",
-                    load.temperatureControl ? "Controlled" : "Ambient",
-                  ],
-                ].map(([label, value]) => (
+                {cargoRows.map(([label, value]) => (
                   <div
                     key={label}
                     className="flex items-center justify-between gap-3 border-b border-surface-low py-1 last:border-0"
@@ -336,12 +356,16 @@ export default async function CarrierBidDetailPage({
       <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
         <div>
           <nav className="mb-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-            <Link href="/c" className="hover:underline">
-              Freight Board
-            </Link>
-            <span>›</span>
-            <Link href="/c/loads" className="hover:underline">
-              My Bids & Wins
+            {isDriver ? null : (
+              <>
+                <Link href="/c" className="hover:underline">
+                  {t("boardTitle")}
+                </Link>
+                <span>›</span>
+              </>
+            )}
+            <Link href={listHref} className="hover:underline">
+              {isDriver ? t("jobsTitle") : t("offersTitle")}
             </Link>
             <span>›</span>
             <span className="font-mono font-semibold text-foreground">{ref}</span>
@@ -354,69 +378,67 @@ export default async function CarrierBidDetailPage({
             {won ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-success-container/60 px-2.5 py-0.5 text-xs font-bold text-success">
                 <CheckCircle2 className="size-3.5" />
-                ACCEPTED · AWARDED TO YOU
+                {t("assignedBadge")}
               </span>
             ) : null}
             {pending ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-container/40 px-2.5 py-0.5 text-xs font-bold text-on-primary-container">
                 <Clock className="size-3.5" />
-                PENDING REVIEW
+                {t("waitingBadge")}
               </span>
             ) : null}
             {rejected ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-high px-2.5 py-0.5 text-xs font-bold text-muted-foreground">
                 <XCircle className="size-3.5" />
-                NOT SELECTED
+                {t("notSelectedBadge")}
               </span>
             ) : null}
             <span className="rounded border border-border bg-card px-2 py-0.5 text-xs text-muted-foreground">
-              Load: {formatStatus(load.status)}
+              {t("loadStatus", { status: statusLabel(load.status) })}
             </span>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">
             {load.pickupCity} ({load.pickupCountry}) → {load.deliveryCity} (
-            {load.deliveryCountry}) · {load.weightKg.toLocaleString("de-DE")} kg
+            {load.deliveryCountry}) · {load.weightKg.toLocaleString(tag)} {tc("kg")}
           </p>
         </div>
 
         <Link
-          href="/c/loads"
+          href={listHref}
           className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-semibold text-muted-foreground shadow-sm transition-colors hover:bg-surface-low"
         >
           <ArrowLeft className="size-4" />
-          Back to My Bids
+          {isDriver ? t("backToJobs") : t("backToOffers")}
         </Link>
       </div>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <div className="rounded-lg border border-border bg-card p-3.5 shadow-sm">
           <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-            Your bid
+            {t("yourOffer")}
           </p>
           <p className="mt-0.5 font-mono text-2xl font-bold">
-            {formatMoney(bidPrice, bid.currency)}
+            {formatMoney(bidPrice, bid.currency, locale)}
           </p>
         </div>
         <div className="rounded-lg border border-border bg-card p-3.5 shadow-sm">
           <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-            Bid status
+            {t("offerStatus")}
           </p>
-          <p className="mt-0.5 text-lg font-bold">{formatStatus(bid.status)}</p>
+          <p className="mt-0.5 text-lg font-bold">{statusLabel(bid.status)}</p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
             {won
-              ? `Awarded ${timeAgo(bid.updatedAt)}`
-              : `Submitted ${timeAgo(bid.createdAt)}`}
+              ? t("assignedAgo", { ago: timeAgo(bid.updatedAt) })
+              : t("submittedAgo", { ago: timeAgo(bid.createdAt) })}
           </p>
         </div>
         <div className="rounded-lg border border-border bg-card p-3.5 shadow-sm">
           <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-            Shipper
+            {t("shipper")}
           </p>
-          <p className="mt-0.5 text-lg font-bold">Private</p>
+          <p className="mt-0.5 text-lg font-bold">{t("private")}</p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
-            {won
-              ? "Site contacts below · account details stay with admin"
-              : "Identity unlocks after platform award"}
+            {won ? t("contactsAfterAssign") : t("identityAfterAssign")}
           </p>
         </div>
       </div>
@@ -434,49 +456,45 @@ export default async function CarrierBidDetailPage({
             <div className="flex items-center gap-2 border-b border-border pb-3">
               <Truck className="size-4 text-primary" />
               <h2 className="text-xs font-bold tracking-wider uppercase">
-                Your quotation
+                {t("yourQuotation")}
               </h2>
             </div>
 
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <div className="rounded border border-border bg-surface p-3">
-                <p className="text-[10px] text-muted-foreground">Spot bid</p>
+                <p className="text-[10px] text-muted-foreground">{t("yourOffer")}</p>
                 <p className="font-mono text-xl font-bold">
-                  {formatMoney(bidPrice, bid.currency)}
+                  {formatMoney(bidPrice, bid.currency, locale)}
                 </p>
               </div>
               <div className="rounded border border-border bg-surface p-3">
-                <p className="text-[10px] text-muted-foreground">Applicant type</p>
-                <p className="font-semibold">
-                  {formatStatus(bid.applicantType)}
-                </p>
+                <p className="text-[10px] text-muted-foreground">{t("applicantType")}</p>
+                <p className="font-semibold">{applicantLabel(bid.applicantType)}</p>
               </div>
               <div className="rounded border border-border bg-surface p-3">
-                <p className="text-[10px] text-muted-foreground">Vehicle</p>
+                <p className="text-[10px] text-muted-foreground">{t("vehicle")}</p>
                 <p className="font-semibold">
                   {bid.vehicle
-                    ? bid.vehicle.label ||
-                      formatStatus(bid.vehicle.vehicleClass)
-                    : formatStatus(load.requiredVehicleClass)}
+                    ? bid.vehicle.label || vehicleLabel(bid.vehicle.vehicleClass)
+                    : vehicleLabel(load.requiredVehicleClass)}
                 </p>
                 {bid.vehicle?.plateNumber ? (
                   <p className="font-mono text-[10px] text-muted-foreground">
-                    Plate: {bid.vehicle.plateNumber}
+                    {t("plate", { plate: bid.vehicle.plateNumber })}
                   </p>
                 ) : null}
               </div>
               <div className="rounded border border-border bg-surface p-3">
-                <p className="text-[10px] text-muted-foreground">Driver</p>
+                <p className="text-[10px] text-muted-foreground">{t("driver")}</p>
                 <p className="font-semibold">
-                  {bid.driver?.fullName || "Fleet assignment TBD"}
+                  {bid.driver?.fullName || t("assignLater")}
                 </p>
               </div>
             </div>
 
             {bid.message ? (
               <p className="mt-4 rounded border border-border bg-surface-low p-3 text-sm text-muted-foreground">
-                <span className="font-semibold text-foreground">Your note: </span>
-                {bid.message}
+                {t("yourNote", { note: bid.message })}
               </p>
             ) : null}
 
@@ -486,7 +504,7 @@ export default async function CarrierBidDetailPage({
                 load.status === "OFFER_SELECTED" ? (
                   <div className="flex items-center justify-center gap-1.5 rounded-md bg-success-container/50 py-2.5 text-xs font-bold text-success">
                     <CheckCircle2 className="size-4" />
-                    Contract awarded — mark pickup when cargo is loaded
+                    {t("assignedPickupHint")}
                   </div>
                 ) : null}
                 {user.role === "CARRIER_COMPANY_ADMIN" ? (
@@ -500,7 +518,7 @@ export default async function CarrierBidDetailPage({
                   <DriverLiveMap
                     userId={trackerUserId}
                     loadId={load.id}
-                    label={bid.driver?.fullName || "Driver"}
+                    label={bid.driver?.fullName}
                   />
                 ) : null}
                 <CarrierLoadStatusActions
@@ -515,11 +533,11 @@ export default async function CarrierBidDetailPage({
               </div>
             ) : pending ? (
               <div className="mt-4 rounded-md bg-surface-low py-2.5 text-center text-xs font-semibold text-muted-foreground">
-                Waiting for platform award
+                {t("waitingTb")}
               </div>
             ) : (
               <div className="mt-4 rounded-md bg-surface-low py-2.5 text-center text-xs font-semibold text-muted-foreground">
-                Another carrier was selected for this load
+                {t("anotherCarrier")}
               </div>
             )}
           </div>
@@ -531,7 +549,7 @@ export default async function CarrierBidDetailPage({
               <div className="flex items-center gap-2">
                 <Route className="size-4 text-primary" />
                 <h3 className="text-xs font-bold tracking-wider uppercase">
-                  Route
+                  {t("route")}
                 </h3>
               </div>
               <span className="rounded border border-border bg-success-container/40 px-2 py-0.5 font-mono text-[11px] font-bold text-primary">
@@ -565,17 +583,17 @@ export default async function CarrierBidDetailPage({
                     </>
                   ) : (
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      Exact site unlocks on award
+                      {t("addressAfterAward")}
                     </p>
                   )}
                   <p className="mt-1 font-mono text-[11px]">
-                    Pickup:{" "}
-                    <strong>
-                      {formatWindow(
+                    {t("pickupAt", {
+                      when: formatWindow(
                         load.pickupWindowStart,
                         load.pickupWindowEnd,
-                      )}
-                    </strong>
+                        locale,
+                      ),
+                    })}
                   </p>
                 </div>
               </div>
@@ -584,7 +602,7 @@ export default async function CarrierBidDetailPage({
                 <div className="ml-2.5 h-6 w-0.5 bg-outline" />
                 <MapPin className="size-3.5 text-muted-foreground" />
                 <span className="font-mono text-[11px] text-muted-foreground">
-                  Spot corridor transit
+                  {t("route")}
                 </span>
               </div>
 
@@ -614,17 +632,17 @@ export default async function CarrierBidDetailPage({
                     </>
                   ) : (
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      Exact site unlocks on award
+                      {t("addressAfterAward")}
                     </p>
                   )}
                   <p className="mt-1 font-mono text-[11px]">
-                    Delivery:{" "}
-                    <strong>
-                      {formatWindow(
+                    {t("deliveryAt", {
+                      when: formatWindow(
                         load.deliveryWindowStart,
                         load.deliveryWindowEnd,
-                      )}
-                    </strong>
+                        locale,
+                      ),
+                    })}
                   </p>
                 </div>
               </div>
@@ -635,27 +653,11 @@ export default async function CarrierBidDetailPage({
             <div className="flex items-center gap-2 border-b border-border pb-3">
               <Package className="size-4 text-primary" />
               <h3 className="text-xs font-bold tracking-wider uppercase">
-                Cargo & vehicle
+                {t("cargoVehicle")}
               </h3>
             </div>
             <div className="space-y-2 text-xs text-muted-foreground">
-              {[
-                ["Commodity", load.cargoDescription],
-                [
-                  "Gross weight",
-                  `${load.weightKg.toLocaleString("de-DE")} kg`,
-                ],
-                [
-                  "Pallets",
-                  load.palletCount != null ? `${load.palletCount}` : "—",
-                ],
-                ["Vehicle class", formatStatus(load.requiredVehicleClass)],
-                ["Hazardous (ADR)", load.hazardous ? "Yes" : "No"],
-                [
-                  "Temperature",
-                  load.temperatureControl ? "Controlled" : "Ambient",
-                ],
-              ].map(([label, value]) => (
+              {cargoRows.map(([label, value]) => (
                 <div
                   key={label}
                   className="flex items-center justify-between gap-3 border-b border-surface-low py-1 last:border-0"

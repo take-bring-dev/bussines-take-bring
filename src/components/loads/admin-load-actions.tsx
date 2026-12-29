@@ -3,9 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Megaphone } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { AcceptOfferButton } from "@/components/loads/accept-offer-button";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { translateApiError } from "@/lib/api-error";
 import { formatMoney } from "@/lib/format";
 
 type Bid = {
@@ -25,6 +27,9 @@ export function AdminPublishButton({
 }) {
   const router = useRouter();
   const { push } = useToast();
+  const t = useTranslations("admin");
+  const tc = useTranslations("common");
+  const te = useTranslations("apiErrors");
   const [loading, setLoading] = useState(false);
 
   async function publish() {
@@ -33,19 +38,14 @@ export function AdminPublishButton({
       const res = await fetch(`/api/loads/${loadId}/publish`, { method: "POST" });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        push(
-          typeof data.error === "string" ? data.error : "Publish failed",
-          "error",
-        );
+        push(translateApiError(te, data.error, t("publishFailed")), "error");
         return;
       }
-      push("Load published to carrier board", "success");
-      // Clear busy state before refresh — refresh() can stall and leave
-      // the button stuck on "Publishing…".
+      push(t("published"), "success");
       setLoading(false);
       router.refresh();
     } catch {
-      push("Network error", "error");
+      push(tc("networkError"), "error");
     } finally {
       setLoading(false);
     }
@@ -58,7 +58,7 @@ export function AdminPublishButton({
       className="gap-1.5"
     >
       <Megaphone className="size-4" />
-      {loading ? "Publishing…" : "Publish to board"}
+      {loading ? t("publishing") : t("publish")}
     </Button>
   );
 }
@@ -72,6 +72,8 @@ export function AdminAwardBids({
   bids: Bid[];
   canAward: boolean;
 }) {
+  const t = useTranslations("admin");
+  const locale = useLocale();
   if (!canAward) return null;
   const pending = bids.filter((b) => b.status === "PENDING");
   if (!pending.length) return null;
@@ -86,15 +88,15 @@ export function AdminAwardBids({
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">{b.carrierName}</p>
             <p className="text-xs font-bold tabular-nums">
-              {formatMoney(b.proposedPrice, b.currency)}
+              {formatMoney(b.proposedPrice, b.currency, locale)}
             </p>
           </div>
           <AcceptOfferButton
             loadId={loadId}
             applicationId={b.id}
             carrierName={b.carrierName}
-            priceLabel={formatMoney(b.proposedPrice, b.currency)}
-            label="Accept bid"
+            priceLabel={formatMoney(b.proposedPrice, b.currency, locale)}
+            label={t("assign")}
             variant="default"
           />
         </li>

@@ -1,10 +1,13 @@
+import { getTranslations } from "next-intl/server";
 import { CarrierCompanyRegisterForm } from "@/components/auth/carrier-company-register-form";
 
-export const metadata = {
-  title: "Carrier company registration",
-  description:
-    "Register a licensed EU carrier fleet with Community License, CMR insurance, and VIES — Take & Bring Business.",
-};
+export async function generateMetadata() {
+  const t = await getTranslations("register");
+  return {
+    title: t("metaCompanyTitle"),
+    description: t("metaCompanyDescription"),
+  };
+}
 
 export default function RegisterCarrierCompanyPage() {
   return <CarrierCompanyRegisterForm />;

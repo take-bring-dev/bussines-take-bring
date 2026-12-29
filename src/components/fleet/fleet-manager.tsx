@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { Phone, Search, Truck, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +17,9 @@ import {
   TraccarSetupPanel,
   type TraccarSetupCreds,
 } from "@/components/location/traccar-setup-panel";
-import { formatMoney, formatStatus } from "@/lib/format";
+import { translateApiError } from "@/lib/api-error";
+import { formatMoney, localeTag } from "@/lib/format";
+import { labelIfPresent } from "@/lib/i18n-labels";
 import { cn } from "@/lib/utils";
 
 type Vehicle = {
@@ -64,15 +67,15 @@ type DriverBid = {
   };
 };
 
-const VEHICLE_OPTIONS = [
-  { value: "VAN_3_5T", label: "Van ≤3.5t" },
-  { value: "TRUCK_7_5T", label: "Truck 7.5t" },
-  { value: "TRUCK_12T", label: "Truck 12t" },
-  { value: "TRUCK_24T", label: "Truck 24t" },
-  { value: "TRUCK_40T", label: "Truck 40t" },
-  { value: "CAR", label: "Car" },
-  { value: "OTHER", label: "Other" },
-];
+const VEHICLE_CLASSES = [
+  "VAN_3_5T",
+  "TRUCK_7_5T",
+  "TRUCK_12T",
+  "TRUCK_24T",
+  "TRUCK_40T",
+  "CAR",
+  "OTHER",
+] as const;
 
 type VehicleFilter = "all" | "active" | "idle" | "maintenance";
 type DriverSort = "status" | "name" | "vehicle";
@@ -99,6 +102,13 @@ export function FleetManager({
 }) {
   const router = useRouter();
   const { push } = useToast();
+  const t = useTranslations("fleet");
+  const tc = useTranslations("common");
+  const tCarrier = useTranslations("carrier");
+  const tv = useTranslations("vehicle");
+  const te = useTranslations("apiErrors");
+  const locale = useLocale();
+  const tag = localeTag(locale);
   const [vehicles, setVehicles] = useState(initialVehicles);
   const [drivers, setDrivers] = useState(initialDrivers);
   const [vehicleOpen, setVehicleOpen] = useState(false);
@@ -130,6 +140,10 @@ export function FleetManager({
   });
 
   const q = search.trim().toLowerCase();
+
+  function vehicleLabel(cls: string) {
+    return labelIfPresent(tv, cls, cls);
+  }
 
   const filteredDrivers = useMemo(() => {
     let list = [...drivers];
@@ -183,6 +197,7 @@ export function FleetManager({
           v.label,
           v.plateNumber,
           v.vehicleClass,
+          vehicleLabel(v.vehicleClass),
           ...(v.drivers?.map((d) => d.fullName) || []),
         ]
           .join(" ")
@@ -191,7 +206,7 @@ export function FleetManager({
       });
     }
     return list;
-  }, [vehicles, vehicleFilter, q]);
+  }, [vehicles, vehicleFilter, q, tv]);
 
   const activeDrivers = drivers.filter((d) => d.status === "ACTIVE").length;
   const assignedDrivers = drivers.filter((d) => d.vehicleId).length;
@@ -226,7 +241,7 @@ export function FleetManager({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed");
+        setError(translateApiError(te, data.error, t("failed")));
         return;
       }
       setVehicleOpen(false);
@@ -236,7 +251,7 @@ export function FleetManager({
         vehicleClass: "VAN_3_5T",
         payloadKg: "1500",
       });
-      push("Vehicle added", "success");
+      push(t("vehicleAdded"), "success");
       await refreshLists();
     } finally {
       setLoading(false);
@@ -259,7 +274,7 @@ export function FleetManager({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Failed");
+        setError(translateApiError(te, data.error, t("failed")));
         return;
       }
       setTempPassword(data.temporaryPassword || null);
@@ -282,7 +297,7 @@ export function FleetManager({
         licenceClass: "",
         vehicleId: "",
       });
-      push("Driver created — GPS token ready + temp password", "success");
+      push(t("driverCreated"), "success");
       await refreshLists();
     } finally {
       setLoading(false);
@@ -297,10 +312,10 @@ export function FleetManager({
     });
     const data = await res.json();
     if (!res.ok) {
-      push(data.error || "Assign failed", "error");
+      push(translateApiError(te, data.error, tCarrier("assignFailed")), "error");
       return;
     }
-    push(vehicleId ? "Truck assigned" : "Truck unassigned", "success");
+    push(vehicleId ? t("truckAssigned") : t("truckUnassigned"), "success");
     await refreshLists();
   }
 
@@ -313,7 +328,7 @@ export function FleetManager({
       const res = await fetch(`/api/fleet/drivers/${d.id}`);
       const data = await res.json();
       if (!res.ok) {
-        push(data.error || "Could not load driver details", "error");
+        push(translateApiError(te, data.error, t("couldNotLoad")), "error");
         return;
       }
       setDetailBids(data.applications || []);
@@ -323,24 +338,26 @@ export function FleetManager({
   }
 
   const vehicleTabs: { id: VehicleFilter; label: string }[] = [
-    { id: "all", label: `All (${vehicles.length})` },
+    { id: "all", label: t("tabAll", { count: vehicles.length }) },
     {
       id: "active",
-      label: `Active (${vehicles.filter((v) => v.status === "ACTIVE").length})`,
+      label: t("tabActive", {
+        count: vehicles.filter((v) => v.status === "ACTIVE").length,
+      }),
     },
     {
       id: "idle",
-      label: `Unassigned (${
-        vehicles.filter(
+      label: t("tabUnassigned", {
+        count: vehicles.filter(
           (v) => v.status === "ACTIVE" && !(v.drivers && v.drivers.length),
-        ).length
-      })`,
+        ).length,
+      }),
     },
     {
       id: "maintenance",
-      label: `Maintenance (${
-        vehicles.filter((v) => v.status === "MAINTENANCE").length
-      })`,
+      label: t("tabMaintenance", {
+        count: vehicles.filter((v) => v.status === "MAINTENANCE").length,
+      }),
     },
   ];
 
@@ -351,7 +368,7 @@ export function FleetManager({
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search trucks, plates, drivers…"
+          placeholder={t("search")}
           className="h-9 w-full rounded-lg border border-border bg-surface-low py-1.5 pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-hover focus:bg-card focus:outline-none focus:ring-1 focus:ring-brand-hover"
         />
       </div>
@@ -360,10 +377,10 @@ export function FleetManager({
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              Fleet & Drivers
+              {tCarrier("fleetTitle")}
             </h1>
             <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
-              {companyName} · vehicles & drivers
+              {t("subtitle", { company: companyName })}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2.5">
@@ -374,7 +391,7 @@ export function FleetManager({
               onClick={() => setDriverOpen(true)}
             >
               <UserPlus className="size-3.5" />
-              Add driver
+              {t("addDriver")}
             </Button>
             <Button
               size="sm"
@@ -382,7 +399,7 @@ export function FleetManager({
               onClick={() => setVehicleOpen(true)}
             >
               <Truck className="size-3.5" />
-              Add vehicle
+              {t("addVehicle")}
             </Button>
           </div>
         </div>
@@ -390,13 +407,13 @@ export function FleetManager({
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="rounded-xl border border-border bg-card p-3 shadow-sm">
             <p className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
-              Vehicles
+              {t("vehicles")}
             </p>
             <p className="text-xl font-bold">{vehicles.length}</p>
           </div>
           <div className="rounded-xl border border-border bg-card p-3 shadow-sm">
             <p className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
-              Active drivers
+              {t("activeDrivers")}
             </p>
             <p className="text-xl font-bold">
               {activeDrivers}
@@ -407,7 +424,7 @@ export function FleetManager({
           </div>
           <div className="col-span-2 rounded-xl border border-border bg-card p-3 shadow-sm sm:col-span-1">
             <p className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
-              Assigned trucks
+              {t("assignedTrucks")}
             </p>
             <p className="text-xl font-bold">{assignedDrivers}</p>
           </div>
@@ -419,7 +436,7 @@ export function FleetManager({
       <section className="space-y-3">
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
           <h2 className="text-[11px] font-bold tracking-wider text-foreground uppercase">
-            Vehicles
+            {t("vehicles")}
           </h2>
           <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-border bg-card p-1 text-xs">
             {vehicleTabs.map((tab) => (
@@ -443,7 +460,7 @@ export function FleetManager({
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           {!filteredVehicles.length ? (
             <div className="rounded-xl border border-border bg-card px-4 py-8 text-sm text-muted-foreground md:col-span-2 lg:col-span-3">
-              No vehicles yet. Add your first truck.
+              {t("noVehicles")}
             </div>
           ) : null}
           {filteredVehicles.map((v) => (
@@ -458,17 +475,17 @@ export function FleetManager({
                     <h3 className="text-xs font-bold">{v.label}</h3>
                   </div>
                   <p className="font-mono text-[11px] text-muted-foreground">
-                    {v.plateNumber} · {formatStatus(v.vehicleClass)} ·{" "}
-                    {v.payloadKg.toLocaleString()} kg
+                    {v.plateNumber} · {vehicleLabel(v.vehicleClass)} ·{" "}
+                    {v.payloadKg.toLocaleString(tag)} {tc("kg")}
                   </p>
                   <p className="text-[11px] text-muted-foreground">
-                    Driver:{" "}
+                    {t("driverOnTruck")}{" "}
                     {v.drivers?.length ? (
                       <span className="font-semibold text-foreground">
                         {v.drivers.map((d) => d.fullName).join(", ")}
                       </span>
                     ) : (
-                      <span className="italic">Unassigned</span>
+                      <span className="italic">{t("unassigned")}</span>
                     )}
                   </p>
                 </div>
@@ -482,28 +499,28 @@ export function FleetManager({
       <section className="space-y-3">
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
           <h2 className="text-[11px] font-bold tracking-wider text-foreground uppercase">
-            Drivers
+            {t("drivers")}
           </h2>
           <select
-            aria-label="Sort drivers"
+            aria-label={t("sortDrivers")}
             className="rounded-lg border border-border bg-card py-1 pr-7 pl-2 text-xs"
             value={driverSort}
             onChange={(e) => setDriverSort(e.target.value as DriverSort)}
           >
-            <option value="status">Status (Active first)</option>
-            <option value="name">Name (A–Z)</option>
-            <option value="vehicle">Assigned vehicle</option>
+            <option value="status">{t("sortStatus")}</option>
+            <option value="name">{t("sortName")}</option>
+            <option value="vehicle">{t("sortVehicle")}</option>
           </select>
         </div>
 
         <div className="space-y-2.5">
           {!filteredDrivers.length ? (
             <div className="rounded-xl border border-border bg-card px-4 py-8 text-sm text-muted-foreground">
-              No drivers yet.
+              {t("noDrivers")}
             </div>
           ) : null}
           {filteredDrivers.map((d) => {
-            const email = d.email || d.user?.email || "No email";
+            const email = d.email || d.user?.email || t("noEmail");
             return (
               <article
                 key={d.id}
@@ -525,7 +542,7 @@ export function FleetManager({
                       {d.licenceClass ? ` · ${d.licenceClass}` : ""}
                     </p>
                     <p className="mt-0.5 text-[10px] font-medium text-brand-hover">
-                      View bids & wins
+                      {t("viewOffers")}
                     </p>
                   </div>
                 </button>
@@ -534,9 +551,9 @@ export function FleetManager({
                     className="rounded-lg border border-border bg-surface-low py-1.5 pr-8 pl-3 text-xs"
                     value={d.vehicleId || ""}
                     onChange={(e) => void assignTruck(d.id, e.target.value)}
-                    aria-label={`Assign vehicle to ${d.fullName}`}
+                    aria-label={t("assignVehicleTo", { name: d.fullName })}
                   >
-                    <option value="">Unassigned</option>
+                    <option value="">{t("unassigned")}</option>
                     {vehicles.map((v) => (
                       <option key={v.id} value={v.id}>
                         {v.label} ({v.plateNumber})
@@ -547,6 +564,7 @@ export function FleetManager({
                     <a
                       href={`tel:${d.phone.replace(/\s+/g, "")}`}
                       className="rounded-lg border border-border p-1.5 text-muted-foreground hover:bg-surface-low"
+                      aria-label={tc("phone")}
                     >
                       <Phone className="size-4" />
                     </a>
@@ -562,34 +580,34 @@ export function FleetManager({
       <Sheet
         open={vehicleOpen}
         onClose={() => setVehicleOpen(false)}
-        title="Add vehicle"
-        description="Register a truck for your fleet"
+        title={t("addVehicleTitle")}
+        description={t("addVehicleDesc")}
       >
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label htmlFor="v-label">Label</Label>
+            <Label htmlFor="v-label">{t("label")}</Label>
             <Input
               id="v-label"
               value={vForm.label}
               onChange={(e) =>
                 setVForm((s) => ({ ...s, label: e.target.value }))
               }
-              placeholder="Sprinter 01"
+              placeholder={t("labelPlaceholder")}
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="v-plate">Plate number</Label>
+            <Label htmlFor="v-plate">{t("plate")}</Label>
             <Input
               id="v-plate"
               value={vForm.plateNumber}
               onChange={(e) =>
                 setVForm((s) => ({ ...s, plateNumber: e.target.value }))
               }
-              placeholder="B-TB 1234"
+              placeholder={t("platePlaceholder")}
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="v-class">Vehicle class</Label>
+            <Label htmlFor="v-class">{t("vehicleClass")}</Label>
             <select
               id="v-class"
               className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
@@ -598,15 +616,15 @@ export function FleetManager({
                 setVForm((s) => ({ ...s, vehicleClass: e.target.value }))
               }
             >
-              {VEHICLE_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
+              {VEHICLE_CLASSES.map((cls) => (
+                <option key={cls} value={cls}>
+                  {vehicleLabel(cls)}
                 </option>
               ))}
             </select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="v-payload">Payload (kg)</Label>
+            <Label htmlFor="v-payload">{t("payload")}</Label>
             <Input
               id="v-payload"
               type="number"
@@ -619,7 +637,7 @@ export function FleetManager({
           </div>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           <Button disabled={loading} onClick={() => void createVehicle()}>
-            {loading ? "Saving…" : "Save vehicle"}
+            {loading ? tc("saving") : t("saveVehicle")}
           </Button>
         </div>
       </Sheet>
@@ -630,22 +648,23 @@ export function FleetManager({
           setDetailDriver(null);
           setDetailBids([]);
         }}
-        title={detailDriver?.fullName || "Driver"}
-        description="Bids placed for this driver and loads they won"
+        title={detailDriver?.fullName || tCarrier("driver")}
+        description={t("driverDetailDesc")}
         className="max-h-[85vh] sm:max-w-lg"
       >
         {detailDriver ? (
           <div className="space-y-4">
             <div className="rounded-lg border border-border bg-surface-low px-3 py-2 text-xs text-muted-foreground">
               <p>
-                {detailDriver.email || detailDriver.user?.email || "No email"}
+                {detailDriver.email || detailDriver.user?.email || t("noEmail")}
                 {detailDriver.phone ? ` · ${detailDriver.phone}` : ""}
               </p>
               <p className="mt-1">
-                Truck:{" "}
-                {detailDriver.vehicle
-                  ? `${detailDriver.vehicle.label} (${detailDriver.vehicle.plateNumber})`
-                  : "Unassigned"}
+                {t("truckLine", {
+                  truck: detailDriver.vehicle
+                    ? `${detailDriver.vehicle.label} (${detailDriver.vehicle.plateNumber})`
+                    : t("unassigned"),
+                })}
               </p>
             </div>
 
@@ -659,11 +678,17 @@ export function FleetManager({
                 [
                   {
                     id: "wins" as const,
-                    label: `Wins (${detailBids.filter((b) => b.status === "ACCEPTED").length})`,
+                    label: t("winsTab", {
+                      count: detailBids.filter((b) => b.status === "ACCEPTED")
+                        .length,
+                    }),
                   },
                   {
                     id: "bids" as const,
-                    label: `My bids (${detailBids.filter((b) => b.status === "PENDING").length})`,
+                    label: t("offersTab", {
+                      count: detailBids.filter((b) => b.status === "PENDING")
+                        .length,
+                    }),
                   },
                 ] as const
               ).map((tab) => (
@@ -685,7 +710,7 @@ export function FleetManager({
 
             {detailLoading ? (
               <p className="py-6 text-center text-sm text-muted-foreground">
-                Loading…
+                {tc("loading")}
               </p>
             ) : (
               <ul className="max-h-[50vh] space-y-2 overflow-y-auto">
@@ -708,13 +733,13 @@ export function FleetManager({
                               {b.load.pickupCity} → {b.load.deliveryCity}
                             </p>
                             <p className="mt-0.5 text-[11px] text-muted-foreground">
-                              {b.load.weightKg.toLocaleString()} kg
+                              {b.load.weightKg.toLocaleString(tag)} {tc("kg")}
                               {b.load.reference ? ` · ${b.load.reference}` : ""}
                             </p>
                           </div>
                           <div className="text-right">
                             <p className="text-xs font-bold">
-                              {formatMoney(b.proposedPrice, b.currency)}
+                              {formatMoney(b.proposedPrice, b.currency, locale)}
                             </p>
                             <StatusBadge status={b.status} />
                           </div>
@@ -728,9 +753,7 @@ export function FleetManager({
                     : b.status === "PENDING",
                 ).length ? (
                   <li className="rounded-xl border border-dashed border-border px-3 py-8 text-center text-sm text-muted-foreground">
-                    {detailTab === "wins"
-                      ? "No wins yet for this driver."
-                      : "No open bids for this driver."}
+                    {detailTab === "wins" ? t("noWins") : t("noOpenOffers")}
                   </li>
                 ) : null}
               </ul>
@@ -747,24 +770,22 @@ export function FleetManager({
           setCreatedGps(null);
           setError(null);
         }}
-        title="Add driver"
-        description="Creates login + GPS token. Driver must enable Traccar / in-app GPS before jobs."
+        title={t("addDriverTitle")}
+        description={t("addDriverDesc")}
       >
         <div className="space-y-3">
           {tempPassword ? (
             <div className="space-y-3">
               <div className="rounded-lg border border-primary/30 bg-surface-low p-3 text-sm">
-                <p className="font-semibold">Temporary password</p>
+                <p className="font-semibold">{t("tempPassword")}</p>
                 <p className="mt-1 font-mono text-base">{tempPassword}</p>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Share once. Driver signs in at /login → GPS setup before jobs.
+                  {t("tempPasswordHint")}
                 </p>
               </div>
               {createdGps ? (
                 <div className="rounded-lg border border-border bg-card p-3">
-                  <p className="mb-2 text-xs font-bold">
-                    GPS / Traccar (created with driver)
-                  </p>
+                  <p className="mb-2 text-xs font-bold">{t("gpsCreated")}</p>
                   <TraccarSetupPanel creds={createdGps} />
                 </div>
               ) : null}
@@ -777,13 +798,13 @@ export function FleetManager({
                   setCreatedGps(null);
                 }}
               >
-                Done
+                {t("done")}
               </Button>
             </div>
           ) : (
             <>
               <div className="space-y-1.5">
-                <Label htmlFor="d-name">Full name</Label>
+                <Label htmlFor="d-name">{t("fullName")}</Label>
                 <Input
                   id="d-name"
                   value={dForm.fullName}
@@ -793,7 +814,7 @@ export function FleetManager({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="d-email">Email (login)</Label>
+                <Label htmlFor="d-email">{t("emailLogin")}</Label>
                 <Input
                   id="d-email"
                   type="email"
@@ -804,7 +825,7 @@ export function FleetManager({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="d-phone">Phone</Label>
+                <Label htmlFor="d-phone">{tc("phone")}</Label>
                 <Input
                   id="d-phone"
                   value={dForm.phone}
@@ -814,18 +835,18 @@ export function FleetManager({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="d-licence">Licence class</Label>
+                <Label htmlFor="d-licence">{t("licenceClass")}</Label>
                 <Input
                   id="d-licence"
                   value={dForm.licenceClass}
                   onChange={(e) =>
                     setDForm((s) => ({ ...s, licenceClass: e.target.value }))
                   }
-                  placeholder="C / CE"
+                  placeholder={t("licencePlaceholder")}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="d-truck">Assign truck</Label>
+                <Label htmlFor="d-truck">{t("assignTruck")}</Label>
                 <select
                   id="d-truck"
                   className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
@@ -834,7 +855,7 @@ export function FleetManager({
                     setDForm((s) => ({ ...s, vehicleId: e.target.value }))
                   }
                 >
-                  <option value="">Assign later</option>
+                  <option value="">{tCarrier("assignLater")}</option>
                   {vehicles.map((v) => (
                     <option key={v.id} value={v.id}>
                       {v.label} ({v.plateNumber})
@@ -844,7 +865,7 @@ export function FleetManager({
               </div>
               {error ? <p className="text-sm text-destructive">{error}</p> : null}
               <Button disabled={loading} onClick={() => void createDriver()}>
-                {loading ? "Creating…" : "Create driver"}
+                {loading ? t("creating") : t("createDriver")}
               </Button>
             </>
           )}

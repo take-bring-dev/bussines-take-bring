@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import {
   Bell,
   FileText,
@@ -23,21 +24,6 @@ import { brand } from "@/config/brand";
 import { features } from "@/config/features";
 import { cn } from "@/lib/utils";
 
-const NAV = [
-  {
-    href: "/s",
-    label: "Marketplace Loads",
-    exact: true,
-    icon: LayoutDashboard,
-  },
-  { href: "/s/loads", label: "Active Contracts", icon: Package },
-  { href: "/s/tracking", label: "Track loads", icon: MapPinned },
-  ...(features.paymentsEnabled
-    ? ([{ href: "/s/billing", label: "Billing & Escrow", icon: FileText }] as const)
-    : []),
-  { href: "/s/settings", label: "Settings", icon: Settings },
-] as const;
-
 function navActive(pathname: string, href: string, exact?: boolean) {
   if (exact) return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -56,9 +42,22 @@ export function ShipperChrome({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const t = useTranslations("nav");
+  const tc = useTranslations("common");
+  const tChrome = useTranslations("chrome");
   const [menuOpen, setMenuOpen] = useState(false);
   const [liveUnread, setLiveUnread] = useState(unreadCount);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+
+  const NAV = [
+    { href: "/s", label: t("shipperHome"), exact: true, icon: LayoutDashboard },
+    { href: "/s/loads", label: t("shipperLoads"), icon: Package },
+    { href: "/s/tracking", label: t("shipperTracking"), icon: MapPinned },
+    ...(features.paymentsEnabled
+      ? ([{ href: "/s/billing", label: t("shipperBilling"), icon: FileText }] as const)
+      : []),
+    { href: "/s/settings", label: t("settings"), icon: Settings },
+  ];
 
   useEffect(() => {
     setLiveUnread(unreadCount);
@@ -99,7 +98,7 @@ export function ShipperChrome({
 
         <div className="px-3 pt-3">
           <span className="inline-flex rounded-lg bg-surface-container px-2 py-1 text-[11px] font-medium text-muted-foreground">
-            Shipper Dispatch
+            {t("shipperRole")}
           </span>
         </div>
 
@@ -152,7 +151,7 @@ export function ShipperChrome({
             className="flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold text-destructive hover:bg-error-container/40"
           >
             <LogOut className="size-3.5" />
-            Sign out
+            {tc("signOut")}
           </button>
         </div>
       </aside>
@@ -164,7 +163,7 @@ export function ShipperChrome({
               type="button"
               className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-high md:hidden"
               onClick={() => setMenuOpen(true)}
-              aria-label="Open menu"
+              aria-label={tc("openMenu")}
             >
               <Menu className="size-5" />
             </button>
@@ -172,10 +171,6 @@ export function ShipperChrome({
               <LogoMark className="size-7" />
               <span className="text-sm font-bold uppercase">{brand.name}</span>
             </Link>
-            <div className="hidden items-center gap-1.5 rounded-lg bg-surface-low px-2 py-1 text-[11px] font-medium text-muted-foreground sm:flex">
-              <span className="size-2 animate-pulse rounded-full bg-success" />
-              VIES & GPS Online
-            </div>
           </div>
 
           <div className="flex items-center gap-2 md:gap-3">
@@ -183,7 +178,7 @@ export function ShipperChrome({
               type="button"
               onClick={() => setNotificationsOpen(true)}
               className="relative rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-surface-high hover:text-foreground"
-              aria-label="Notifications"
+              aria-label={tc("notifications")}
             >
               <Bell className="size-[22px]" />
               {liveUnread > 0 ? (
@@ -199,7 +194,7 @@ export function ShipperChrome({
                 className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary-container px-3 text-sm font-semibold text-on-primary-container shadow-sm transition-all hover:bg-brand-light"
               >
                 <Plus className="size-[18px]" strokeWidth={2.5} />
-                <span className="hidden sm:inline">Publish Load</span>
+                <span className="hidden sm:inline">{t("createLoad")}</span>
               </Link>
             ) : null}
 
@@ -231,7 +226,7 @@ export function ShipperChrome({
           <button
             type="button"
             className="absolute inset-0 bg-foreground/40"
-            aria-label="Close menu"
+            aria-label={tc("closeMenu")}
             onClick={() => setMenuOpen(false)}
           />
           <aside className="absolute inset-y-0 left-0 flex w-72 flex-col overflow-hidden bg-card shadow-xl">
@@ -248,7 +243,7 @@ export function ShipperChrome({
                 type="button"
                 className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-high"
                 onClick={() => setMenuOpen(false)}
-                aria-label="Close"
+                aria-label={tc("close")}
               >
                 <X className="size-5" />
               </button>
@@ -286,7 +281,7 @@ export function ShipperChrome({
                 className="flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold text-destructive hover:bg-error-container/40"
               >
                 <LogOut className="size-3.5" />
-                Sign out
+                {tc("signOut")}
               </button>
             </div>
           </aside>
@@ -296,8 +291,7 @@ export function ShipperChrome({
       <NotificationsDrawer
         open={notificationsOpen}
         onClose={() => setNotificationsOpen(false)}
-        title="Notifications"
-        description="Bids, awards, and delivery alerts"
+        description={tChrome("shipperAlerts")}
         onUnreadChange={setLiveUnread}
       />
       <UnreadBadgeSync onCount={setLiveUnread} />

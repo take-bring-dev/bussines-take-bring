@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { AuthSplitShell } from "@/components/auth/auth-split-shell";
 import { LoginForm } from "@/components/auth/login-form";
-import { brand } from "@/config/brand";
 import { getSessionUser, roleHome } from "@/lib/auth/session";
 
-export const metadata: Metadata = {
-  title: `Sign in · ${brand.name}`,
-  description:
-    "Log in to Take & Bring Business — EU freight marketplace for shippers, carriers, and admins.",
-  robots: { index: true, follow: true },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("auth");
+  return {
+    title: t("metaLoginTitle"),
+    description: t("metaLoginDescription"),
+    robots: { index: true, follow: true },
+  };
+}
 
 export default async function HomePage({
   searchParams,
@@ -20,20 +22,30 @@ export default async function HomePage({
 }) {
   const user = await getSessionUser();
   if (user) {
+    if (user.role !== "SUPER_ADMIN") {
+      const { userNeedsKycGate } = await import("@/lib/kyc");
+      if (await userNeedsKycGate(user)) redirect("/activation");
+    }
+    if (user.role === "CARRIER_DRIVER" || user.role === "CARRIER_INDIVIDUAL") {
+      const { driverNeedsTraccarGate } = await import("@/lib/traccar-gate");
+      if (await driverNeedsTraccarGate(user)) redirect("/traccar-setup");
+    }
     const { next } = await searchParams;
     redirect(next || roleHome(user.role));
   }
 
+  const t = await getTranslations("auth");
+
   return (
     <AuthSplitShell
-      panelTitle="Welcome Back!"
-      panelBody={"To stay connected with us\nplease login with your personal info"}
+      panelTitle={t("panelWelcomeTitle")}
+      panelBody={t("panelWelcomeBody")}
       panelCtaHref="/register"
-      panelCtaLabel="SIGN UP"
+      panelCtaLabel={t("panelSignupCta")}
     >
       <Suspense
         fallback={
-          <p className="text-sm text-muted-foreground">Loading sign-in…</p>
+          <p className="text-sm text-muted-foreground">{t("loadingSignIn")}</p>
         }
       >
         <LoginForm />

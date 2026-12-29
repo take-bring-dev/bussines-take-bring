@@ -8,6 +8,10 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: auth.status });
   }
 
+  const { traccarForbiddenResponse } = await import("@/lib/traccar-gate");
+  const traccarBlocked = await traccarForbiddenResponse(auth.user);
+  if (traccarBlocked) return traccarBlocked;
+
   const { searchParams } = new URL(request.url);
   const q = searchParams.get("q")?.trim() || "";
   const lat = searchParams.get("lat");

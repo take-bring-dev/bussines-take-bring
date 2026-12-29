@@ -54,8 +54,10 @@ export async function POST(
   await notifyUser({
     userId: app.applicantUserId,
     type: "application.rejected",
-    title: "Offer rejected",
-    body: "This offer was not selected by the platform.",
+    title: "Offer not selected",
+    body: "This offer was not selected by Take & Bring.",
+    titleKey: "application_rejected_admin_title",
+    bodyKey: "application_rejected_admin_body",
     payload: { loadId, applicationId },
     href: `/c/loads/${loadId}`,
   });

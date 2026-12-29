@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { Link2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { translateApiError } from "@/lib/api-error";
 import {
   TraccarSetupPanel,
   type TraccarSetupCreds,
@@ -17,6 +19,8 @@ export function DriverGpsSetup({
   driverName: string;
 }) {
   const { push } = useToast();
+  const t = useTranslations("gps");
+  const te = useTranslations("apiErrors");
   const [loading, setLoading] = useState(false);
   const [creds, setCreds] = useState<TraccarSetupCreds | null>(null);
 
@@ -28,7 +32,7 @@ export function DriverGpsSetup({
       });
       const data = await res.json();
       if (!res.ok) {
-        push(data.error || "Could not create GPS link", "error");
+        push(translateApiError(te, data.error, t("createLinkFailed")), "error");
         return;
       }
       setCreds({
@@ -41,7 +45,7 @@ export function DriverGpsSetup({
         qrUrl: data.qrUrl,
         storeUrl: data.storeUrl || "https://www.traccar.org/client/",
       });
-      push("GPS link ready — tap Open Traccar on the driver’s phone", "success");
+      push(t("linkReady"), "success");
     } finally {
       setLoading(false);
     }
@@ -50,10 +54,9 @@ export function DriverGpsSetup({
   return (
     <div className="space-y-3 rounded-lg border border-border bg-surface-low p-3">
       <div>
-        <p className="text-xs font-bold">GPS device link (Traccar)</p>
+        <p className="text-xs font-bold">{t("deviceLink")}</p>
         <p className="mt-0.5 text-[11px] text-muted-foreground">
-          Tracking when TBD is closed. A token is created with the driver;
-          rotate below to show one-tap autofill for {driverName}.
+          {t("deviceHint", { name: driverName })}
         </p>
       </div>
 
@@ -65,7 +68,7 @@ export function DriverGpsSetup({
         onClick={() => void rotate()}
       >
         <RefreshCw className="size-3.5" />
-        {loading ? "Creating…" : creds ? "Rotate GPS link" : "Show / rotate GPS link"}
+        {loading ? t("creating") : creds ? t("rotateGps") : t("showLink")}
       </Button>
 
       {creds ? (
@@ -73,7 +76,7 @@ export function DriverGpsSetup({
       ) : (
         <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
           <Link2 className="size-3.5" />
-          Reveal credentials once per rotate (driver also sees them after login).
+          {t("revealHint")}
         </p>
       )}
     </div>

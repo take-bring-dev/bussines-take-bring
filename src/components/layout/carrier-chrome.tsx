@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import {
   Bell,
   LayoutDashboard,
@@ -23,76 +24,6 @@ import { brand } from "@/config/brand";
 import { features } from "@/config/features";
 import { cn } from "@/lib/utils";
 
-const NAV = [
-  {
-    href: "/c",
-    label: "Open Freight Board",
-    exact: true,
-    icon: LayoutDashboard,
-    roles: ["CARRIER_INDIVIDUAL", "CARRIER_COMPANY_ADMIN", "SUPER_ADMIN"],
-  },
-  {
-    href: "/c/loads",
-    label: "My Bids & Wins",
-    icon: Package,
-    roles: [
-      "CARRIER_INDIVIDUAL",
-      "CARRIER_COMPANY_ADMIN",
-      "CARRIER_DRIVER",
-      "SUPER_ADMIN",
-    ],
-  },
-  {
-    href: "/c/fleet",
-    label: "Fleet & Drivers",
-    icon: Truck,
-    roles: ["CARRIER_COMPANY_ADMIN", "CARRIER_INDIVIDUAL", "SUPER_ADMIN"],
-  },
-  {
-    href: "/c/tracking",
-    label: "Live Tracking",
-    icon: MapPinned,
-    roles: ["CARRIER_COMPANY_ADMIN", "SUPER_ADMIN"],
-  },
-  {
-    href: "/c/route",
-    label: "My Route",
-    icon: MapPinned,
-    roles: ["CARRIER_DRIVER", "CARRIER_INDIVIDUAL"],
-  },
-  {
-    href: "/c/gps-setup",
-    label: "GPS Setup",
-    icon: MapPinned,
-    roles: ["CARRIER_DRIVER"],
-  },
-  ...(features.paymentsEnabled
-    ? ([
-        {
-          href: "/c/earnings",
-          label: "Earnings & Escrow",
-          icon: Wallet,
-          roles: [
-            "CARRIER_INDIVIDUAL",
-            "CARRIER_COMPANY_ADMIN",
-            "SUPER_ADMIN",
-          ],
-        },
-      ] as const)
-    : []),
-  {
-    href: "/c/settings",
-    label: "Settings",
-    icon: Settings,
-    roles: [
-      "CARRIER_INDIVIDUAL",
-      "CARRIER_COMPANY_ADMIN",
-      "CARRIER_DRIVER",
-      "SUPER_ADMIN",
-    ],
-  },
-] as const;
-
 function navActive(pathname: string, href: string, exact?: boolean) {
   if (exact) return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -113,9 +44,83 @@ export function CarrierChrome({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const t = useTranslations("nav");
+  const tc = useTranslations("common");
+  const tChrome = useTranslations("chrome");
   const [menuOpen, setMenuOpen] = useState(false);
   const [liveUnread, setLiveUnread] = useState(unreadCount);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+
+  const NAV = [
+    {
+      href: "/c",
+      label: t("openBoard"),
+      exact: true,
+      icon: LayoutDashboard,
+      roles: ["CARRIER_INDIVIDUAL", "CARRIER_COMPANY_ADMIN", "SUPER_ADMIN"],
+    },
+    {
+      href: "/c/loads",
+      label: role === "CARRIER_DRIVER" ? t("myJobs") : t("myOffers"),
+      icon: Package,
+      roles: [
+        "CARRIER_INDIVIDUAL",
+        "CARRIER_COMPANY_ADMIN",
+        "CARRIER_DRIVER",
+        "SUPER_ADMIN",
+      ],
+    },
+    {
+      href: "/c/fleet",
+      label: role === "CARRIER_INDIVIDUAL" ? t("myVehicle") : t("fleet"),
+      icon: Truck,
+      roles: ["CARRIER_COMPANY_ADMIN", "CARRIER_INDIVIDUAL", "SUPER_ADMIN"],
+    },
+    {
+      href: "/c/tracking",
+      label: t("liveTracking"),
+      icon: MapPinned,
+      roles: ["CARRIER_COMPANY_ADMIN", "SUPER_ADMIN"],
+    },
+    {
+      href: "/c/route",
+      label: t("myRoute"),
+      icon: MapPinned,
+      roles: ["CARRIER_DRIVER", "CARRIER_INDIVIDUAL"],
+    },
+    {
+      href: "/c/gps-setup",
+      label: t("gpsSetup"),
+      icon: MapPinned,
+      roles: ["CARRIER_DRIVER", "CARRIER_INDIVIDUAL"],
+    },
+    ...(features.paymentsEnabled
+      ? ([
+          {
+            href: "/c/earnings",
+            label: t("earnings"),
+            icon: Wallet,
+            roles: [
+              "CARRIER_INDIVIDUAL",
+              "CARRIER_COMPANY_ADMIN",
+              "SUPER_ADMIN",
+            ],
+          },
+        ] as const)
+      : []),
+    {
+      href: "/c/settings",
+      label: t("settings"),
+      icon: Settings,
+      roles: [
+        "CARRIER_INDIVIDUAL",
+        "CARRIER_COMPANY_ADMIN",
+        "CARRIER_DRIVER",
+        "SUPER_ADMIN",
+      ],
+    },
+  ];
+
   const nav = NAV.filter((item) =>
     (item.roles as readonly string[]).includes(role),
   );
@@ -157,7 +162,7 @@ export function CarrierChrome({
 
         <div className="px-3 pt-3">
           <span className="inline-flex rounded-full bg-primary-container px-2 py-1 text-[11px] font-semibold text-on-primary-container">
-            Carrier Dispatch
+            {t("carrierRole")}
           </span>
         </div>
 
@@ -210,7 +215,7 @@ export function CarrierChrome({
             className="flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold text-destructive hover:bg-error-container/40"
           >
             <LogOut className="size-3.5" />
-            Sign out
+            {tc("signOut")}
           </button>
         </div>
       </aside>
@@ -222,7 +227,7 @@ export function CarrierChrome({
               type="button"
               className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-high md:hidden"
               onClick={() => setMenuOpen(true)}
-              aria-label="Open menu"
+              aria-label={tc("openMenu")}
             >
               <Menu className="size-5" />
             </button>
@@ -230,10 +235,6 @@ export function CarrierChrome({
               <LogoMark className="size-7" />
               <span className="text-sm font-bold uppercase">{brand.name}</span>
             </Link>
-            <div className="hidden items-center gap-1.5 rounded-lg bg-surface-low px-2 py-1.5 text-[11px] font-medium text-success sm:flex">
-              <span className="size-2 rounded-full bg-success" />
-              KYC Verified · Fleet Class A
-            </div>
           </div>
 
           <div className="flex items-center gap-2 md:gap-3">
@@ -241,7 +242,7 @@ export function CarrierChrome({
               type="button"
               onClick={() => setNotificationsOpen(true)}
               className="relative rounded-lg p-2 text-muted-foreground transition-colors hover:bg-surface-high hover:text-foreground"
-              aria-label="Notifications"
+              aria-label={tc("notifications")}
             >
               <Bell className="size-5" />
               {liveUnread > 0 ? (
@@ -277,7 +278,7 @@ export function CarrierChrome({
           <button
             type="button"
             className="absolute inset-0 bg-foreground/40"
-            aria-label="Close menu"
+            aria-label={tc("closeMenu")}
             onClick={() => setMenuOpen(false)}
           />
           <aside className="absolute inset-y-0 left-0 flex w-72 flex-col overflow-hidden bg-card shadow-xl">
@@ -294,7 +295,7 @@ export function CarrierChrome({
                 type="button"
                 className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-high"
                 onClick={() => setMenuOpen(false)}
-                aria-label="Close"
+                aria-label={tc("close")}
               >
                 <X className="size-5" />
               </button>
@@ -332,7 +333,7 @@ export function CarrierChrome({
                 className="flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold text-destructive hover:bg-error-container/40"
               >
                 <LogOut className="size-3.5" />
-                Sign out
+                {tc("signOut")}
               </button>
             </div>
           </aside>
@@ -342,8 +343,7 @@ export function CarrierChrome({
       <NotificationsDrawer
         open={notificationsOpen}
         onClose={() => setNotificationsOpen(false)}
-        title="Notifications"
-        description="Bids, awards, and delivery alerts"
+        description={tChrome("carrierAlerts")}
         onUnreadChange={setLiveUnread}
       />
       <UnreadBadgeSync onCount={setLiveUnread} />

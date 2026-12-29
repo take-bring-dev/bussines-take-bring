@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { MapPin } from "lucide-react";
 import {
   getCurrentPosition,
@@ -13,20 +14,16 @@ import {
   onServiceWorkerLocationPing,
   registerLocationPeriodicSync,
 } from "@/lib/location-sw-client";
+import { localeTag } from "@/lib/format";
 
-/**
- * PWA + Service Worker location reporter.
- * - Page reads GPS (SW cannot).
- * - SW queues samples offline and flushes on Background Sync.
- * - Periodic Sync / push "location.ping" asks open clients to report again.
- */
 export function LocationTracker({ enabled }: { enabled: boolean }) {
+  const t = useTranslations("gps");
+  const locale = useLocale();
   const stopRef = useRef<(() => void) | null>(null);
   const [status, setStatus] = useState<"off" | "asking" | "live" | "denied">(
     "off",
   );
   const [lastAt, setLastAt] = useState<Date | null>(null);
-  const [swAssist, setSwAssist] = useState(false);
 
   useEffect(() => {
     if (!enabled) {
@@ -53,8 +50,7 @@ export function LocationTracker({ enabled }: { enabled: boolean }) {
         return;
       }
 
-      const sync = await registerLocationPeriodicSync();
-      if (!cancelled) setSwAssist(sync.ok);
+      await registerLocationPeriodicSync();
       void flushLocationQueueViaSw();
 
       stopRef.current = await startAlwaysOnTracking(async (pos) => {
@@ -103,24 +99,22 @@ export function LocationTracker({ enabled }: { enabled: boolean }) {
           }
         />
         {status === "asking" ? (
-          <span className="text-muted-foreground">Requesting location…</span>
+          <span className="text-muted-foreground">{t("requesting")}</span>
         ) : status === "denied" ? (
-          <span>
-            Location blocked. Enable it in Settings so your fleet can see you
-            while TBD is open.
-          </span>
+          <span>{t("blocked")}</span>
         ) : (
           <span className="text-muted-foreground">
-            Live GPS on
+            {t("liveOn")}
             {lastAt
-              ? ` · updated ${lastAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`
+              ? t("updatedAt", {
+                  time: lastAt.toLocaleTimeString(localeTag(locale), {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                  }),
+                })
               : ""}
-            <span className="hidden sm:inline">
-              {swAssist
-                ? " · SW queue + periodic sync"
-                : " · SW queue when offline"}
-              {" · keep app open"}
-            </span>
+            <span className="hidden sm:inline">{t("keepOpen")}</span>
           </span>
         )}
       </div>

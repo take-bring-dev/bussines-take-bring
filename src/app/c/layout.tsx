@@ -1,5 +1,5 @@
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { getTranslations } from "next-intl/server";
 import { CarrierChrome } from "@/components/layout/carrier-chrome";
 import { LocationTracker } from "@/components/location/location-tracker";
 import { getSessionUser } from "@/lib/auth/session";
@@ -28,13 +28,9 @@ export default async function CarrierLayout({
     if (await userNeedsKycGate(user)) redirect("/activation");
   }
 
-  const hdrs = await headers();
-  const pathname = hdrs.get("x-pathname") || "";
-  const onGpsSetup = pathname === "/c/gps-setup" || pathname.startsWith("/c/gps-setup/");
-
-  if (user.role === "CARRIER_DRIVER" && !onGpsSetup) {
-    const { driverNeedsGpsGate } = await import("@/lib/driver-gps");
-    if (await driverNeedsGpsGate(user)) redirect("/c/gps-setup");
+  if (user.role === "CARRIER_DRIVER" || user.role === "CARRIER_INDIVIDUAL") {
+    const { driverNeedsTraccarGate } = await import("@/lib/traccar-gate");
+    if (await driverNeedsTraccarGate(user)) redirect("/traccar-setup");
   }
 
   const [company, individual, driver, unreadCount, activeTrip] =
@@ -64,13 +60,14 @@ export default async function CarrierLayout({
       }),
     ]);
 
+  const tNav = await getTranslations("nav");
   const companyName =
     company?.companyName?.trim() ||
     individual?.fullName?.trim() ||
     driver?.fullName?.trim() ||
     user.name ||
     user.email.split("@")[0] ||
-    "Carrier";
+    tNav("carrierRole");
 
   // Drivers: always push GPS while TBD is open (Traccar covers closed app).
   // Individuals: while on an active trip.

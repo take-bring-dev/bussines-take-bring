@@ -36,6 +36,10 @@ export async function POST(
   const blocked = await kycForbiddenResponse(auth.user);
   if (blocked) return blocked;
 
+  const { traccarForbiddenResponse } = await import("@/lib/traccar-gate");
+  const traccarBlocked = await traccarForbiddenResponse(auth.user);
+  if (traccarBlocked) return traccarBlocked;
+
   const { id: loadId } = await context.params;
   const body = await request.json().catch(() => ({}));
   const nextStatus = body.status as string;
@@ -114,27 +118,29 @@ export async function POST(
     });
   });
 
+  const routeLabel = `${load.pickupCity} → ${load.deliveryCity}`;
   const title =
-    nextStatus === "IN_TRANSIT" ? "Load in transit" : "Load delivered";
+    nextStatus === "IN_TRANSIT" ? "Load on the road" : "Load delivered";
   const bodyText =
     nextStatus === "IN_TRANSIT"
-      ? "Carrier marked the load as picked up and in transit."
-      : "Carrier marked the load transfer as complete. Escrow will be captured.";
+      ? "The carrier marked the load as picked up."
+      : "The carrier marked the load as delivered.";
 
   await notifyUser({
     userId: load.shipperId,
     type: nextStatus === "IN_TRANSIT" ? "load.in_transit" : "load.delivered",
     title,
     body: bodyText,
+    vars: { route: routeLabel },
     payload: { loadId, status: nextStatus },
-    href:
-      nextStatus === "DELIVERED" ? "/s/billing" : `/s/loads/${loadId}`,
+    href: `/s/loads/${loadId}`,
   });
 
   await notifyAdmins({
     type: nextStatus === "IN_TRANSIT" ? "admin.load.in_transit" : "admin.load.delivered",
     title,
-    body: `${load.pickupCity} → ${load.deliveryCity} · ${bodyText}`,
+    body: `${routeLabel} · ${bodyText}`,
+    vars: { route: routeLabel },
     payload: { loadId, status: nextStatus },
     href: `/admin/loads/${loadId}`,
   });
@@ -148,10 +154,10 @@ export async function POST(
         await notifyUser({
           userId: auth.user.id,
           type: "escrow.captured",
-          title: "Payment released",
-          body: "Escrow was captured after delivery confirmation.",
+          title: "Delivery confirmed",
+          body: "Delivery was confirmed.",
           payload: { loadId },
-          href: "/c/earnings",
+          href: `/c/loads/${loadId}`,
         });
       }
     } catch (e) {

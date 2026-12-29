@@ -1,10 +1,15 @@
 import type { Metadata, Viewport } from "next";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getMessages } from "next-intl/server";
 import "./globals.css";
 import { brand } from "@/config/brand";
 import { PwaInstallPrompt } from "@/components/pwa/install-prompt";
 import { ToastProvider } from "@/components/ui/toast";
+import { LocaleSync } from "@/components/i18n/locale-sync";
+import { getSessionUser } from "@/lib/auth/session";
+import { enforceDriverPageLock } from "@/lib/traccar-gate";
 
 export const metadata: Metadata = {
   applicationName: brand.name,
@@ -41,19 +46,27 @@ export const viewport: Viewport = {
   themeColor: "#556500",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const locale = await getLocale();
+  const messages = await getMessages();
+  const user = await getSessionUser();
+  if (user) await enforceDriverPageLock(user);
+
   return (
     <html
-      lang="en"
+      lang={locale}
       className={`${GeistSans.variable} ${GeistMono.variable} h-full`}
     >
       <body className="min-h-full bg-surface font-sans antialiased">
-        <ToastProvider>
-          {children}
-          <PwaInstallPrompt />
-        </ToastProvider>
+        <NextIntlClientProvider locale={locale} messages={messages}>
+          <ToastProvider>
+            <LocaleSync />
+            {children}
+            <PwaInstallPrompt />
+          </ToastProvider>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

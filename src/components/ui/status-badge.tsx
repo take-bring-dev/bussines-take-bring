@@ -1,5 +1,7 @@
+"use client";
+
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
-import { formatStatus } from "@/lib/format";
 
 const STATUS_CLASS: Record<string, string> = {
   DRAFT: "bg-surface-low border-outline-strong text-muted-foreground",
@@ -15,6 +17,7 @@ const STATUS_CLASS: Record<string, string> = {
   PENDING: "bg-surface-low border-outline-strong text-muted-foreground",
   ACCEPTED: "bg-success-container border-success text-success",
   REJECTED: "bg-error-container border-destructive text-destructive",
+  KYC_REJECTED: "bg-error-container border-destructive text-destructive",
   SUBMITTED: "bg-surface-low border-outline-strong text-muted-foreground",
   UNDER_REVIEW: "bg-surface-low border-outline-strong text-muted-foreground",
   APPROVED: "bg-success-container border-success text-success",
@@ -40,7 +43,9 @@ export function StatusBadge({
   status: string;
   className?: string;
 }) {
+  const t = useTranslations("status");
   const pulse = PULSE.has(status);
+  const label = t.has(status) ? t(status as "DRAFT") : status;
   return (
     <span
       className={cn(
@@ -56,7 +61,7 @@ export function StatusBadge({
           pulse && "animate-pulse",
         )}
       />
-      {formatStatus(status)}
+      {label}
     </span>
   );
 }

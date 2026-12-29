@@ -1,13 +1,17 @@
+"use client";
+
 import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { LanguageWidget } from "@/components/i18n/language-widget";
 import { brand } from "@/config/brand";
 import { cn } from "@/lib/utils";
 
 export function AuthSplitShell({
   children,
-  panelTitle = "Welcome Back!",
-  panelBody = "To stay connected with us please login with your personal info",
+  panelTitle,
+  panelBody,
   panelCtaHref = "/register",
-  panelCtaLabel = "SIGN UP",
+  panelCtaLabel,
   showPanelCta = true,
   /** Wider glass card + internal scroll (signup forms) */
   scrollable = false,
@@ -22,6 +26,12 @@ export function AuthSplitShell({
   scrollable?: boolean;
   className?: string;
 }) {
+  const t = useTranslations("auth");
+  const ts = useTranslations("authShell");
+  const title = panelTitle ?? t("panelHelloTitle");
+  const body = panelBody ?? t("panelHelloBody");
+  const ctaLabel = panelCtaLabel ?? t("panelSignInCta");
+
   return (
     <div
       className={cn(
@@ -29,6 +39,7 @@ export function AuthSplitShell({
         className,
       )}
     >
+      <LanguageWidget />
       <main className="relative flex h-full w-full overflow-hidden max-md:flex-col md:shadow-[0_20px_50px_rgba(0,0,0,0.28)]">
         {/* Shared truck background — both panels sit on this */}
         <div
@@ -73,31 +84,31 @@ export function AuthSplitShell({
               className="mb-3 text-[1.85rem] font-bold leading-tight"
               suppressHydrationWarning
             >
-              {panelTitle}
+              {title}
             </h1>
             <p
               className="mb-8 text-[0.85rem] leading-relaxed text-white/90 whitespace-pre-line"
               suppressHydrationWarning
             >
-              {panelBody}
+              {body}
             </p>
             {showPanelCta ? (
               <Link
                 href={panelCtaHref}
                 className="inline-flex w-[195px] items-center justify-center rounded-full border-[1.5px] border-white/75 px-6 py-[11px] text-[0.8rem] font-semibold tracking-[1px] text-white transition hover:bg-[#ABC629] hover:border-[#ABC629] hover:text-[#151E10]"
               >
-                {panelCtaLabel}
+                {ctaLabel}
               </Link>
             ) : null}
           </div>
 
           <footer className="relative z-[3] hidden text-[0.62rem] tracking-[0.8px] text-white/80 md:block">
             <span>
-              {brand.legalName.split(" ")[0]} <strong>Business</strong>
+              {brand.legalName.split(" ")[0]} <strong>{ts("footerBusiness")}</strong>
             </span>
             <span className="mx-1.5">|</span>
             <span>
-              EU <strong>Freight</strong>
+              {ts("footerFreight")}
             </span>
           </footer>
         </section>

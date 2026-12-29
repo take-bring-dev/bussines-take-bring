@@ -1,37 +1,58 @@
 import Link from "next/link";
-import { AuthShell } from "@/components/layout/auth-shell";
+import { getTranslations } from "next-intl/server";
+import { AuthSplitShell } from "@/components/auth/auth-split-shell";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
-export const metadata = { title: "Carrier registration" };
+export async function generateMetadata() {
+  const t = await getTranslations("register");
+  return {
+    title: t("metaCarrierTitle"),
+    description: t("metaCarrierDescription"),
+  };
+}
 
-export default function RegisterCarrierPage() {
+export default async function RegisterCarrierPage() {
+  const t = await getTranslations("register");
+  const ta = await getTranslations("auth");
+  const tc = await getTranslations("common");
+
   return (
-    <AuthShell
-      title="Carrier type"
-      subtitle="Individual operator or company fleet — same apply-to-load flow."
+    <AuthSplitShell
+      panelTitle={ta("panelHelloTitle")}
+      panelBody={ta("panelHelloBody")}
+      panelCtaHref="/"
+      panelCtaLabel={ta("panelSignInCta")}
     >
-      <div className="space-y-3">
-        <Link href="/register/carrier/individual">
-          <Card className="mb-3 transition hover:border-primary">
-            <CardHeader>
-              <CardTitle>Individual</CardTitle>
-              <CardDescription>Own vehicle, self-employed documents.</CardDescription>
-            </CardHeader>
-          </Card>
-        </Link>
-        <Link href="/register/carrier/company">
-          <Card className="transition hover:border-primary">
-            <CardHeader>
-              <CardTitle>Company</CardTitle>
-              <CardDescription>Fleet, trucks, and drivers under one account.</CardDescription>
-            </CardHeader>
-          </Card>
-        </Link>
+      <div className="flex w-full flex-col">
+        <h2 className="mb-1.5 text-center text-[1.65rem] font-bold text-[#556500]">
+          {t("carrierTypeTitle")}
+        </h2>
+        <p className="mb-4 text-center text-sm text-[#454836]">
+          {t("carrierTypeSubtitle")}
+        </p>
+        <div className="space-y-3">
+          <Link href="/register/carrier/individual">
+            <Card className="mb-3 transition hover:border-primary">
+              <CardHeader>
+                <CardTitle>{t("carrierTypeIndividual")}</CardTitle>
+                <CardDescription>{t("carrierTypeIndividualHint")}</CardDescription>
+              </CardHeader>
+            </Card>
+          </Link>
+          <Link href="/register/carrier/company">
+            <Card className="transition hover:border-primary">
+              <CardHeader>
+                <CardTitle>{t("carrierTypeCompany")}</CardTitle>
+                <CardDescription>{t("carrierTypeCompanyHint")}</CardDescription>
+              </CardHeader>
+            </Card>
+          </Link>
+        </div>
+        <Button variant="ghost" className="mt-4 w-full" asChild>
+          <Link href="/register">← {tc("back")}</Link>
+        </Button>
       </div>
-      <Button variant="ghost" className="mt-4 w-full" asChild>
-        <Link href="/register">← Back</Link>
-      </Button>
-    </AuthShell>
+    </AuthSplitShell>
   );
 }

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db";
 import { sendFcmToUser } from "@/lib/push";
+import { localizeNotification, type NotifyVars } from "@/lib/notify-i18n";
 import type { Prisma } from "@prisma/client";
 
 export type NotifyInput = {
@@ -8,8 +9,12 @@ export type NotifyInput = {
   title: string;
   body?: string | null;
   payload?: Prisma.InputJsonValue;
-  /** In-app / push deep link path, e.g. /s/billing */
+  /** In-app / push deep link path, e.g. /s/loads/... */
   href?: string;
+  /** Values interpolated into the recipient-language template. */
+  vars?: NotifyVars;
+  titleKey?: string;
+  bodyKey?: string;
 };
 
 function mergePayload(
@@ -29,13 +34,26 @@ function mergePayload(
  */
 export async function notifyUser(input: NotifyInput) {
   const payload = mergePayload(input.payload, input.href);
+  const recipient = await prisma.user.findUnique({
+    where: { id: input.userId },
+    select: { language: true },
+  });
+  const localized = localizeNotification({
+    locale: recipient?.language,
+    type: input.type,
+    title: input.title,
+    body: input.body,
+    vars: input.vars,
+    titleKey: input.titleKey,
+    bodyKey: input.bodyKey,
+  });
 
   const row = await prisma.notification.create({
     data: {
       userId: input.userId,
       type: input.type,
-      title: input.title,
-      body: input.body ?? null,
+      title: localized.title,
+      body: localized.body,
       payload: payload ?? undefined,
     },
   });
@@ -45,8 +63,8 @@ export async function notifyUser(input: NotifyInput) {
   });
 
   await sendFcmToUser(input.userId, {
-    title: input.title,
-    body: input.body || "",
+    title: localized.title,
+    body: localized.body || "",
     type: input.type,
     href: input.href,
     notificationId: row.id,

@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Banknote, Loader2 } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
+import { translateApiError } from "@/lib/api-error";
 import { features } from "@/config/features";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +20,9 @@ export function RequestPaymentButton({
 }) {
   const router = useRouter();
   const { push } = useToast();
+  const t = useTranslations("carrier");
+  const tc = useTranslations("common");
+  const te = useTranslations("apiErrors");
   const [loading, setLoading] = useState(false);
 
   // Payments/Stripe paused — keep component for later, hide CTA now.
@@ -32,13 +37,13 @@ export function RequestPaymentButton({
       });
       const data = await res.json();
       if (!res.ok) {
-        push(data.error || "Request failed", "error");
+        push(translateApiError(te, data.error, t("requestFailed")), "error");
         return;
       }
-      push("Payment request sent to shipper", "success");
+      push(t("paymentRequestSent"), "success");
       router.refresh();
     } catch {
-      push("Network error", "error");
+      push(tc("networkError"), "error");
     } finally {
       setLoading(false);
     }
@@ -59,7 +64,7 @@ export function RequestPaymentButton({
       ) : (
         <Banknote className="size-4" />
       )}
-      {loading ? "Sending…" : "Request payment from shipper"}
+      {loading ? t("sending") : t("requestPayment")}
     </button>
   );
 }

@@ -1,10 +1,15 @@
 "use client";
 
 import { useMemo } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { localeTag } from "@/lib/format";
 import { LiveMap } from "@/components/location/live-map";
 import { useLivePoll } from "@/hooks/use-live-poll";
 import {
   trackingTooltipLines,
+  translateLocationSource,
+  translateTrackerName,
+  translateVehicleClass,
   type ActiveLoadInfo,
 } from "@/lib/location-tracking-shared";
 
@@ -39,6 +44,12 @@ export function DriverLiveMap({
   label?: string;
   className?: string;
 }) {
+  const t = useTranslations("maps");
+  const ts = useTranslations("status");
+  const tc = useTranslations("common");
+  const tt = useTranslations("tracking");
+  const tv = useTranslations("vehicle");
+  const locale = useLocale();
   const url = useMemo(() => {
     const qs = new URLSearchParams({ trail: "1" });
     if (loadId) qs.set("loadId", loadId);
@@ -57,37 +68,46 @@ export function DriverLiveMap({
 
   const markers = useMemo(() => {
     if (!data?.latest) return [];
-    const t = data.tracker;
-    const fullName = label || t?.fullName || "Driver";
+    const tracker = data.tracker;
+    const fullName = translateTrackerName(t, label || tracker?.fullName);
     return [
       {
         id: userId,
         lat: data.latest.lat,
         lng: data.latest.lng,
         label: fullName,
-        emoji: t?.emoji || "🚚",
+        emoji: tracker?.emoji || "🚚",
         recordedAt: data.latest.recordedAt,
-        detailLines: trackingTooltipLines({
-          fullName,
-          companyName: t?.companyName,
-          vehicleLabel: t?.vehicleLabel,
-          vehiclePlate: t?.vehiclePlate,
-          vehicleClass: t?.vehicleClass,
-          phone: t?.phone,
-          source: data.latest.source,
-          recordedAt: data.latest.recordedAt,
-          activeLoad: t?.activeLoad,
-        }),
+        detailLines: trackingTooltipLines(
+          {
+            fullName,
+            companyName: tracker?.companyName,
+            vehicleLabel: tracker?.vehicleLabel,
+            vehiclePlate: tracker?.vehiclePlate,
+            vehicleClass: translateVehicleClass(tv, tracker?.vehicleClass),
+            phone: tracker?.phone,
+            source: data.latest.source,
+            recordedAt: data.latest.recordedAt,
+            activeLoad: tracker?.activeLoad,
+          },
+          {
+            noActiveLoad: t("noActiveLoad"),
+            loadLine: (ref, status) =>
+              `${ref} · ${ts.has(status as "DRAFT") ? ts(status as "DRAFT") : status}`,
+            localeTag: localeTag(locale),
+            source: (source) => translateLocationSource(tt, source),
+          },
+        ),
       },
     ];
-  }, [data, userId, label]);
+  }, [data, userId, label, t, ts, tt, tv, locale]);
 
   const trail = data?.points || [];
 
   return (
     <div className={className}>
       <h2 className="mb-2 text-[11px] font-bold tracking-wider uppercase">
-        Live location
+        {data?.latest ? t("liveLocation") : tc("waitingLocation")}
       </h2>
       <LiveMap markers={markers} trail={trail} height={280} />
     </div>

@@ -2,10 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { CheckCircle2, PackageCheck, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { useToast } from "@/components/ui/toast";
+import { translateApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
 type Action = "IN_TRANSIT" | "DELIVERED";
@@ -23,6 +25,9 @@ export function CarrierLoadStatusActions({
 }) {
   const router = useRouter();
   const { push } = useToast();
+  const t = useTranslations("carrier");
+  const tc = useTranslations("common");
+  const te = useTranslations("apiErrors");
   const [pending, setPending] = useState<Action | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,19 +53,17 @@ export function CarrierLoadStatusActions({
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Update failed");
+        setError(translateApiError(te, data.error, t("updateFailed")));
         return;
       }
       setPending(null);
       push(
-        pending === "IN_TRANSIT"
-          ? "Load marked in transit"
-          : "Load marked delivered",
+        pending === "IN_TRANSIT" ? t("markedPickup") : t("markedDelivered"),
         "success",
       );
       router.refresh();
     } catch {
-      setError("Network error");
+      setError(tc("networkError"));
     } finally {
       setLoading(false);
     }
@@ -75,7 +78,7 @@ export function CarrierLoadStatusActions({
           className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-primary-container px-3 text-xs font-bold text-on-primary-container shadow-sm transition-colors hover:bg-brand-light"
         >
           <Truck className="size-4" />
-          Mark picked up / In transit
+          {t("markPickup")}
         </button>
       ) : null}
 
@@ -86,20 +89,20 @@ export function CarrierLoadStatusActions({
           className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-success px-3 text-xs font-bold text-white shadow-sm transition-opacity hover:opacity-90"
         >
           <PackageCheck className="size-4" />
-          Mark delivered / Complete
+          {t("markDelivered")}
         </button>
       ) : null}
 
       {done ? (
         <div className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-success-container/50 px-3 py-2.5 text-xs font-bold text-success">
           <CheckCircle2 className="size-4" />
-          Transfer complete
+          {t("transferComplete")}
         </div>
       ) : null}
 
       {loadStatus === "IN_TRANSIT" ? (
         <p className="text-center text-[11px] text-muted-foreground">
-          Cargo is on the road — confirm delivery when POD is done.
+          {t("onRoadHint")}
         </p>
       ) : null}
 
@@ -113,23 +116,23 @@ export function CarrierLoadStatusActions({
         }}
         title={
           pending === "IN_TRANSIT"
-            ? "Start transit?"
-            : "Complete this transfer?"
+            ? t("pickupConfirmTitle")
+            : t("deliverConfirmTitle")
         }
       >
         <p className="text-sm text-muted-foreground">
           {pending === "IN_TRANSIT"
-            ? "Confirm you have picked up the cargo. The shipper will be notified that the load is in transit."
-            : "Confirm delivery is finished. The shipper will be notified that the transfer is complete."}
+            ? t("pickupConfirmBody")
+            : t("deliverConfirmBody")}
         </p>
         {error ? <p className="mt-3 text-sm text-destructive">{error}</p> : null}
         <div className="mt-5 flex gap-2">
           <Button className="flex-1" disabled={loading} onClick={() => void confirm()}>
             {loading
-              ? "Updating…"
+              ? t("updating")
               : pending === "IN_TRANSIT"
-                ? "Confirm pickup"
-                : "Confirm delivery"}
+                ? t("confirmPickup")
+                : t("confirmDelivery")}
           </Button>
           <Button
             variant="outline"
@@ -140,7 +143,7 @@ export function CarrierLoadStatusActions({
               setError(null);
             }}
           >
-            Cancel
+            {tc("cancel")}
           </Button>
         </div>
       </Sheet>

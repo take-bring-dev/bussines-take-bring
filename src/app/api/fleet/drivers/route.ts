@@ -152,8 +152,9 @@ export async function POST(request: Request) {
     userId: result.user.id,
     type: "driver.invited",
     title: "You were added as a driver",
-    body: `${company.companyName} added you to their fleet. Sign in and set up GPS tracking.`,
-    href: "/c/gps-setup",
+    body: `${company.companyName} added you. Sign in and set up GPS.`,
+    vars: { company: company.companyName },
+    href: "/traccar-setup",
   });
 
   const { ingestToken: _secret, ...driverPublic } = result.driver;

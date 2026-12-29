@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { useToast } from "@/components/ui/toast";
+import { translateApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
 export function RejectOfferButton({
@@ -18,10 +20,13 @@ export function RejectOfferButton({
 }) {
   const router = useRouter();
   const { push } = useToast();
+  const t = useTranslations("admin");
+  const tc = useTranslations("common");
+  const te = useTranslations("apiErrors");
   const [loading, setLoading] = useState(false);
 
   async function reject() {
-    if (!window.confirm("Reject this carrier offer?")) return;
+    if (!window.confirm(t("rejectOfferConfirm"))) return;
     setLoading(true);
     try {
       const res = await fetch(`/api/loads/${loadId}/reject`, {
@@ -31,13 +36,13 @@ export function RejectOfferButton({
       });
       const data = await res.json();
       if (!res.ok) {
-        push(data.error || "Reject failed", "error");
+        push(translateApiError(te, data.error, t("rejectOfferFailed")), "error");
         return;
       }
-      push("Offer rejected", "info");
+      push(t("offerRejected"), "info");
       router.refresh();
     } catch {
-      push("Network error", "error");
+      push(tc("networkError"), "error");
     } finally {
       setLoading(false);
     }
@@ -53,7 +58,7 @@ export function RejectOfferButton({
         className,
       )}
     >
-      {loading ? "…" : "Reject"}
+      {loading ? "…" : t("reject")}
     </button>
   );
 }

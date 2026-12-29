@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Download, Share, X } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { brand } from "@/config/brand";
 import { cn } from "@/lib/utils";
 
 type BeforeInstallPromptEvent = Event & {
@@ -34,6 +36,8 @@ function isIos() {
 }
 
 export function PwaInstallPrompt() {
+  const t = useTranslations("pwa");
+  const tc = useTranslations("common");
   const [open, setOpen] = useState(false);
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(
     null,
@@ -49,7 +53,6 @@ export function PwaInstallPrompt() {
     const ios = isIos();
     setIosMode(ios);
 
-    // Ensure SW is registered (needed for Android Chrome install)
     if ("serviceWorker" in navigator) {
       void navigator.serviceWorker
         .register("/firebase-messaging-sw.js", { scope: "/" })
@@ -63,14 +66,13 @@ export function PwaInstallPrompt() {
     };
     window.addEventListener("beforeinstallprompt", onBip);
 
-    const t = window.setTimeout(() => {
-      // Show dialog on mobile even if BIP already fired or iOS (manual steps)
+    const timer = window.setTimeout(() => {
       setOpen(true);
     }, 1600);
 
     return () => {
       window.removeEventListener("beforeinstallprompt", onBip);
-      window.clearTimeout(t);
+      window.clearTimeout(timer);
     };
   }, []);
 
@@ -106,14 +108,14 @@ export function PwaInstallPrompt() {
     <div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center">
       <button
         type="button"
-        aria-label="Close"
+        aria-label={tc("close")}
         className="absolute inset-0 bg-[#1A1F16]/45 backdrop-blur-[1px]"
         onClick={dismiss}
       />
       <div
         role="dialog"
         aria-modal
-        aria-label="Install TBD"
+        aria-label={t("installTitle")}
         className={cn(
           "relative z-10 w-full max-w-md rounded-t-2xl border border-border bg-card p-5 shadow-2xl sm:rounded-2xl",
           "pb-[max(1.25rem,env(safe-area-inset-bottom))]",
@@ -123,7 +125,7 @@ export function PwaInstallPrompt() {
           type="button"
           onClick={dismiss}
           className="absolute top-3 right-3 rounded-lg p-1.5 text-muted-foreground hover:bg-surface-low"
-          aria-label="Close"
+          aria-label={tc("close")}
         >
           <X className="size-4" />
         </button>
@@ -131,48 +133,37 @@ export function PwaInstallPrompt() {
         <div className="flex items-start gap-3 pr-6">
           <Image
             src="/images/icon-192.png"
-            alt="TBD"
+            alt={brand.name}
             width={56}
             height={56}
             className="size-14 rounded-2xl shadow-sm"
             priority
           />
           <div>
-            <p className="text-lg font-bold tracking-tight">Install TBD</p>
+            <p className="text-lg font-bold tracking-tight">{t("installTitle")}</p>
             <p className="mt-0.5 text-xs font-semibold text-primary">
-              Take Bring Dispatching
+              {brand.fullName}
             </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Add to your home screen for one-tap access and push notifications.
-            </p>
+            <p className="mt-1 text-sm text-muted-foreground">{t("installBody")}</p>
           </div>
         </div>
 
         {(iosMode || !canNativeInstall) && (
           <div className="mt-4 space-y-2 rounded-xl border border-border bg-surface-low p-3 text-sm text-muted-foreground">
             <p className="font-semibold text-foreground">
-              {iosMode ? "On iPhone / iPad (Safari)" : "Install from browser menu"}
+              {iosMode ? t("iosTitle") : t("browserTitle")}
             </p>
             {iosMode ? (
               <ol className="list-decimal space-y-1 pl-4">
                 <li>
-                  Tap the{" "}
-                  <Share className="mx-0.5 inline size-3.5 text-foreground" />{" "}
-                  Share button
+                  {t("tapShare")}{" "}
+                  <Share className="mx-0.5 inline size-3.5 text-foreground" />
                 </li>
-                <li>
-                  Choose{" "}
-                  <strong className="text-foreground">Add to Home Screen</strong>
-                </li>
-                <li>
-                  Tap <strong className="text-foreground">Add</strong>
-                </li>
+                <li>{t("addHome")}</li>
+                <li>{t("tapAdd")}</li>
               </ol>
             ) : (
-              <p>
-                Use your browser menu → <strong className="text-foreground">Install app</strong>{" "}
-                / <strong className="text-foreground">Add to Home screen</strong>.
-              </p>
+              <p>{t("browserInstall")}</p>
             )}
           </div>
         )}
@@ -186,7 +177,7 @@ export function PwaInstallPrompt() {
               className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-primary-container px-4 text-sm font-bold text-on-primary-container disabled:opacity-50"
             >
               <Download className="size-4" />
-              {busy ? "Installing…" : "Install / Download"}
+              {busy ? t("installing") : t("install")}
             </button>
           ) : (
             <button
@@ -194,7 +185,7 @@ export function PwaInstallPrompt() {
               onClick={dismiss}
               className="inline-flex h-11 flex-1 items-center justify-center rounded-lg bg-primary-container px-4 text-sm font-bold text-on-primary-container"
             >
-              Got it
+              {tc("gotIt")}
             </button>
           )}
           <button
@@ -202,7 +193,7 @@ export function PwaInstallPrompt() {
             onClick={dismiss}
             className="inline-flex h-11 flex-1 items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-semibold"
           >
-            Not now
+            {tc("notNow")}
           </button>
         </div>
       </div>

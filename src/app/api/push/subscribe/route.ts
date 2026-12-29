@@ -8,6 +8,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: auth.status });
   }
 
+  const { traccarForbiddenResponse } = await import("@/lib/traccar-gate");
+  const traccarBlocked = await traccarForbiddenResponse(auth.user);
+  if (traccarBlocked) return traccarBlocked;
+
   const body = await request.json().catch(() => ({}));
   const token = typeof body.token === "string" ? body.token.trim() : "";
   if (!token) {

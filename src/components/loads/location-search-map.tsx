@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Loader2, MapPin, Search } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { PlaceSearchHit } from "@/lib/geocode";
 import { cn } from "@/lib/utils";
 
@@ -20,10 +21,11 @@ export function LocationSearchMap({
   label,
   value,
   onChange,
-  placeholder = "Search address, city, postal code…",
+  placeholder,
   accent = "pickup",
   className,
 }: Props) {
+  const t = useTranslations("locationSearch");
   const mapId = useId().replace(/:/g, "");
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<{
@@ -109,7 +111,7 @@ export function LocationSearchMap({
               label: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
               lat,
               lng,
-              street: "Selected map point",
+              street: t("selectedPoint"),
               city: "—",
               zip: "00000",
               country: "DE",
@@ -148,7 +150,7 @@ export function LocationSearchMap({
     }
     if (value && query.trim() === value.label) return;
 
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       void (async () => {
         setSearching(true);
         try {
@@ -163,7 +165,7 @@ export function LocationSearchMap({
         }
       })();
     }, 350);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [query, value]);
 
   function pick(place: PlaceSearchHit) {
@@ -178,7 +180,6 @@ export function LocationSearchMap({
       <label className="text-[11px] font-medium text-muted-foreground">
         {label}
       </label>
-      {/* Search + results above map: Leaflet panes use z-index 200–1000 */}
       <div className="relative z-[1100]">
         <Search className="pointer-events-none absolute top-1/2 left-3 z-[1] size-4 -translate-y-1/2 text-muted-foreground" />
         <input
@@ -186,7 +187,7 @@ export function LocationSearchMap({
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => hits.length > 0 && setOpen(true)}
           className="relative z-[1] h-10 w-full rounded-lg bg-card pr-9 pl-9 text-sm shadow-sm outline-none focus:ring-2 focus:ring-primary"
-          placeholder={placeholder}
+          placeholder={placeholder || t("defaultPlaceholder")}
           autoComplete="off"
         />
         {searching ? (
@@ -225,13 +226,10 @@ export function LocationSearchMap({
         </div>
       ) : (
         <div className="relative z-0 flex h-44 items-center justify-center rounded-lg border border-border bg-surface-low text-[11px] text-muted-foreground">
-          Loading map…
+          {t("loadingMap")}
         </div>
       )}
-      <p className="text-[10px] text-muted-foreground">
-        Search or click the map to set the exact point. Coordinates are saved
-        with the load.
-      </p>
+      <p className="text-[10px] text-muted-foreground">{t("help")}</p>
       {value ? (
         <p
           className="font-mono text-[10px] text-muted-foreground"
@@ -242,7 +240,7 @@ export function LocationSearchMap({
         </p>
       ) : (
         <p className="text-[10px] font-medium text-destructive">
-          Select a map location before submitting.
+          {t("selectBeforeSubmit")}
         </p>
       )}
     </div>

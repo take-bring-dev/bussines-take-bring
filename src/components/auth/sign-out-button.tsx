@@ -1,11 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { LogOut } from "lucide-react";
 import { useState } from "react";
 
 export function SignOutButton({ className }: { className?: string }) {
   const router = useRouter();
+  const t = useTranslations("common");
   const [loading, setLoading] = useState(false);
 
   async function onSignOut() {
@@ -30,7 +32,7 @@ export function SignOutButton({ className }: { className?: string }) {
       }
     >
       <LogOut className="size-[18px]" aria-hidden />
-      <span>{loading ? "Signing out…" : "Sign out"}</span>
+      <span>{loading ? t("signingOut") : t("signOut")}</span>
     </button>
   );
 }

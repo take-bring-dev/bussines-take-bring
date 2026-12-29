@@ -1,10 +1,13 @@
+import { getTranslations } from "next-intl/server";
 import { CarrierIndividualRegisterForm } from "@/components/auth/carrier-individual-register-form";
 
-export const metadata = {
-  title: "Solo operator registration",
-  description:
-    "Register as an independent EU carrier / owner-driver — Take & Bring Business.",
-};
+export async function generateMetadata() {
+  const t = await getTranslations("register");
+  return {
+    title: t("metaIndividualTitle"),
+    description: t("metaIndividualDescription"),
+  };
+}
 
 export default function RegisterCarrierIndividualPage() {
   return <CarrierIndividualRegisterForm />;

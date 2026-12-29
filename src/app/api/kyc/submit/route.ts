@@ -41,8 +41,9 @@ export async function POST() {
 
   await notifyAdmins({
     type: "kyc.submitted",
-    title: "KYC package submitted",
-    body: `${auth.user.name || auth.user.email} submitted EU compliance documents for review.`,
+    title: "Documents sent for review",
+    body: `${auth.user.name || auth.user.email} sent documents for review.`,
+    vars: { name: auth.user.name || auth.user.email },
     href: "/admin/kyc",
   });
 

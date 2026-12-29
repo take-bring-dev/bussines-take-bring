@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { MapPin, RefreshCw } from "lucide-react";
 import { LiveMap, type LiveMapMarker } from "@/components/location/live-map";
@@ -8,8 +9,12 @@ import { Button } from "@/components/ui/button";
 import { useLivePoll } from "@/hooks/use-live-poll";
 import {
   trackingTooltipLines,
+  translateLocationSource,
+  translateTrackerName,
+  translateVehicleClass,
   type ActiveLoadInfo,
 } from "@/lib/location-tracking-shared";
+import { localeTag } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export type TrackingLoc = {
@@ -68,6 +73,11 @@ export function TrackingLiveMap({
   height?: number;
   showLoadFilter?: boolean;
 }) {
+  const t = useTranslations("tracking");
+  const tc = useTranslations("common");
+  const ts = useTranslations("status");
+  const tv = useTranslations("vehicle");
+  const locale = useLocale();
   const [loadId, setLoadId] = useState<string | "all">("all");
 
   const url = useMemo(() => {
@@ -86,19 +96,38 @@ export function TrackingLiveMap({
 
   const markers: LiveMapMarker[] = useMemo(
     () =>
-      locations.map((l) => ({
-        id: l.userId,
-        lat: l.lat,
-        lng: l.lng,
-        label: l.fullName,
-        emoji: l.emoji || "🚚",
-        recordedAt: l.recordedAt,
-        detailLines: trackingTooltipLines(l),
-        href: l.activeLoad
-          ? `${loadHrefPrefix}/${l.activeLoad.id}`
-          : undefined,
-      })),
-    [locations, loadHrefPrefix],
+      locations.map((l) => {
+        const fullName = translateTrackerName(t, l.fullName);
+        return {
+          id: l.userId,
+          lat: l.lat,
+          lng: l.lng,
+          label: fullName,
+          emoji: l.emoji || "🚚",
+          recordedAt: l.recordedAt,
+          detailLines: trackingTooltipLines(
+            {
+              ...l,
+              fullName,
+              vehicleClass: translateVehicleClass(tv, l.vehicleClass),
+            },
+            {
+              loadLine: (ref, status) =>
+                t("loadLine", {
+                  ref,
+                  status: ts.has(status) ? ts(status as "DRAFT") : status,
+                }),
+              noActiveLoad: t("noActiveLoad"),
+              source: (source) => translateLocationSource(t, source),
+              localeTag: localeTag(locale),
+            },
+          ),
+          href: l.activeLoad
+            ? `${loadHrefPrefix}/${l.activeLoad.id}`
+            : undefined,
+        };
+      }),
+    [locations, loadHrefPrefix, locale, t, ts, tv],
   );
 
   const loadOptions = data?.loads || [];
@@ -111,8 +140,7 @@ export function TrackingLiveMap({
             {title}
           </h2>
           <p className="text-[11px] text-muted-foreground">
-            {subtitle ||
-              "Hover a vehicle for driver + load details · OSM · ~8s refresh"}
+            {subtitle || t("mapHint")}
           </p>
         </div>
         <Button
@@ -123,7 +151,7 @@ export function TrackingLiveMap({
           disabled={loading}
         >
           <RefreshCw className="size-3.5" />
-          Refresh
+          {tc("refresh")}
         </Button>
       </div>
 
@@ -132,7 +160,7 @@ export function TrackingLiveMap({
           <FilterChip
             active={loadId === "all"}
             onClick={() => setLoadId("all")}
-            label={`All loads (${loadOptions.length})`}
+            label={t("allLoads", { count: loadOptions.length })}
           />
           {loadOptions.map((l) => {
             const ref =
@@ -142,7 +170,7 @@ export function TrackingLiveMap({
                 key={l.id}
                 active={loadId === l.id}
                 onClick={() => setLoadId(l.id)}
-                label={`${ref} · ${l.pickupCity}→${l.deliveryCity}${l.hasGps ? "" : " · no GPS"}`}
+                label={`${ref} · ${l.pickupCity}→${l.deliveryCity}${l.hasGps ? "" : ` · ${t("noGps")}`}`}
               />
             );
           })}
@@ -150,19 +178,14 @@ export function TrackingLiveMap({
       ) : null}
 
       {error ? (
-        <p className="text-xs text-destructive">{error}</p>
+        <p className="text-xs text-destructive">{tc("networkError")}</p>
       ) : null}
 
       <LiveMap markers={markers} height={height} />
 
       {!loading && locations.length === 0 ? (
         <p className="rounded-lg border border-border bg-surface-low px-3 py-2 text-xs text-muted-foreground">
-          No live GPS points yet. On the driver phone, Traccar{" "}
-          <strong className="text-foreground">Server URL</strong> must be{" "}
-          <code className="text-foreground">
-            https://bussines-take-bring.vercel.app/api/location/ingest
-          </code>{" "}
-          (not localhost) and the service must be running.
+          {tc("waitingLocation")}
         </p>
       ) : null}
 
@@ -173,6 +196,11 @@ export function TrackingLiveMap({
               ? l.activeLoad.reference ||
                 `TB-${l.activeLoad.id.slice(0, 8).toUpperCase()}`
               : null;
+            const statusLabel = l.activeLoad
+              ? ts.has(l.activeLoad.status)
+                ? ts(l.activeLoad.status as "DRAFT")
+                : l.activeLoad.status
+              : null;
             return (
               <li
                 key={l.userId}
@@ -182,7 +210,7 @@ export function TrackingLiveMap({
                   {l.emoji}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold">{l.fullName}</p>
+                  <p className="font-semibold">{translateTrackerName(t, l.fullName)}</p>
                   <p className="text-xs text-muted-foreground">
                     {[
                       l.companyName,
@@ -190,17 +218,17 @@ export function TrackingLiveMap({
                       l.vehicleLabel,
                     ]
                       .filter(Boolean)
-                      .join(" · ") || "—"}
+                      .join(" · ") || tc("dash")}
                   </p>
                   {l.activeLoad ? (
                     <p className="mt-0.5 text-xs">
                       <MapPin className="mr-1 inline size-3 text-primary" />
-                      {ref} · {l.activeLoad.status.replace(/_/g, " ")} ·{" "}
+                      {ref} · {statusLabel} ·{" "}
                       {l.activeLoad.pickupCity} → {l.activeLoad.deliveryCity}
                     </p>
                   ) : (
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      No active load
+                      {t("noActiveLoad")}
                     </p>
                   )}
                 </div>
@@ -209,7 +237,7 @@ export function TrackingLiveMap({
                     href={`${loadHrefPrefix}/${l.activeLoad.id}`}
                     className="text-xs font-semibold text-brand-hover underline"
                   >
-                    Open
+                    {tc("open")}
                   </Link>
                 ) : null}
               </li>

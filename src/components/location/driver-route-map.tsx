@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { ExternalLink, Navigation } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -28,6 +29,7 @@ export function DriverRouteMap({
   className?: string;
   height?: number;
 }) {
+  const t = useTranslations("maps");
   const containerRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
 
@@ -107,7 +109,7 @@ export function DriverRouteMap({
   if (stops.length === 0) {
     return (
       <p className="rounded-lg border border-dashed border-border bg-surface-low p-6 text-center text-sm text-muted-foreground">
-        No geocoded stops yet — check pickup/delivery addresses.
+        {t("noStops")}
       </p>
     );
   }
@@ -120,7 +122,7 @@ export function DriverRouteMap({
         style={{ height }}
       />
       {!ready ? (
-        <p className="text-xs text-muted-foreground">Loading map…</p>
+        <p className="text-xs text-muted-foreground">{t("loadingMap")}</p>
       ) : null}
 
       <ol className="space-y-2">
@@ -143,7 +145,7 @@ export function DriverRouteMap({
               <p className="font-semibold">
                 {s.label}
                 <span className="ml-1 text-[11px] font-normal uppercase text-muted-foreground">
-                  {s.kind}
+                  {s.kind === "pickup" ? t("kindPickup") : t("kindDelivery")}
                 </span>
               </p>
               <p className="text-xs text-muted-foreground">{s.address}</p>
@@ -159,7 +161,7 @@ export function DriverRouteMap({
         >
           <a href={googleMapsUrl} target="_blank" rel="noreferrer">
             <Navigation className="size-4" />
-            Open planned route in Google Maps
+            {t("openGoogleMaps")}
             <ExternalLink className="size-3.5 opacity-70" />
           </a>
         </Button>

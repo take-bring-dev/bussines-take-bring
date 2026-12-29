@@ -44,9 +44,49 @@ function updateBadge(raw) {
   }
 }
 
-messaging.onBackgroundMessage((payload) => {
+function readStoredLanguage() {
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open("tbd-i18n", 1);
+      req.onerror = () => resolve("en");
+      req.onsuccess = () => {
+        try {
+          const db = req.result;
+          if (!db.objectStoreNames.contains("prefs")) {
+            db.close();
+            resolve("en");
+            return;
+          }
+          const tx = db.transaction("prefs", "readonly");
+          const get = tx.objectStore("prefs").get("language");
+          get.onsuccess = () => {
+            db.close();
+            resolve(get.result || "en");
+          };
+          get.onerror = () => {
+            db.close();
+            resolve("en");
+          };
+        } catch (_) {
+          resolve("en");
+        }
+      };
+    } catch (_) {
+      resolve("en");
+    }
+  });
+}
+
+messaging.onBackgroundMessage(async (payload) => {
+  const stored = await readStoredLanguage();
+  const fallbackTitle =
+    stored === "de"
+      ? "Take & Bring"
+      : stored === "ro"
+        ? "Take & Bring"
+        : "Take & Bring";
   const title =
-    payload.data?.title || payload.notification?.title || "Take & Bring";
+    payload.data?.title || payload.notification?.title || fallbackTitle;
   const body =
     payload.data?.body || payload.notification?.body || "";
   const tag =

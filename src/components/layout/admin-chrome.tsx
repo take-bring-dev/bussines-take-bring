@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import {
   Activity,
   Bell,
@@ -25,19 +26,6 @@ import { brand } from "@/config/brand";
 import { features } from "@/config/features";
 import { cn } from "@/lib/utils";
 
-const NAV = [
-  { href: "/admin", label: "Ops Overview", exact: true, icon: LayoutDashboard },
-  { href: "/admin/activity", label: "Live Timeline", icon: Activity },
-  { href: "/admin/loads", label: "Global Loads", icon: Package },
-  { href: "/admin/tracking", label: "Live Tracking", icon: MapPinned },
-  { href: "/admin/users", label: "User Directory", icon: Users },
-  { href: "/admin/kyc", label: "KYC Review", icon: Shield },
-  ...(features.paymentsEnabled
-    ? ([{ href: "/admin/escrow", label: "Escrow Monitor", icon: Wallet }] as const)
-    : []),
-  { href: "/admin/settings", label: "Settings", icon: Settings },
-] as const;
-
 function navActive(pathname: string, href: string, exact?: boolean) {
   if (exact) return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -54,9 +42,25 @@ export function AdminChrome({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const t = useTranslations("nav");
+  const tc = useTranslations("common");
+  const tChrome = useTranslations("chrome");
   const [menuOpen, setMenuOpen] = useState(false);
   const [liveUnread, setLiveUnread] = useState(unreadCount);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+
+  const NAV = [
+    { href: "/admin", label: t("adminOverview"), exact: true, icon: LayoutDashboard },
+    { href: "/admin/activity", label: t("adminTimeline"), icon: Activity },
+    { href: "/admin/loads", label: t("adminLoads"), icon: Package },
+    { href: "/admin/tracking", label: t("adminTracking"), icon: MapPinned },
+    { href: "/admin/users", label: t("adminUsers"), icon: Users },
+    { href: "/admin/kyc", label: t("adminKyc"), icon: Shield },
+    ...(features.paymentsEnabled
+      ? ([{ href: "/admin/escrow", label: t("adminEscrow"), icon: Wallet }] as const)
+      : []),
+    { href: "/admin/settings", label: t("settings"), icon: Settings },
+  ];
 
   useEffect(() => {
     setLiveUnread(unreadCount);
@@ -95,7 +99,7 @@ export function AdminChrome({
 
         <div className="px-3 pt-3">
           <span className="inline-flex rounded-full bg-primary-container px-2 py-1 text-[11px] font-semibold text-on-primary-container">
-            Super Admin Console
+            {t("adminRole")}
           </span>
         </div>
 
@@ -136,7 +140,7 @@ export function AdminChrome({
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold">{adminName}</p>
               <p className="truncate text-[11px] text-muted-foreground">
-                Platform ops
+                {t("platformOps")}
               </p>
             </div>
           </div>
@@ -146,7 +150,7 @@ export function AdminChrome({
             className="flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold text-destructive hover:bg-error-container/40"
           >
             <LogOut className="size-3.5" />
-            Sign out
+            {tc("signOut")}
           </button>
         </div>
       </aside>
@@ -158,7 +162,7 @@ export function AdminChrome({
               type="button"
               className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-high md:hidden"
               onClick={() => setMenuOpen(true)}
-              aria-label="Open menu"
+              aria-label={tc("openMenu")}
             >
               <Menu className="size-5" />
             </button>
@@ -166,10 +170,6 @@ export function AdminChrome({
               <LogoMark className="size-7" />
               <span className="text-sm font-bold uppercase">{brand.name}</span>
             </Link>
-            <div className="hidden items-center gap-1.5 rounded-lg bg-surface-low px-2 py-1.5 text-[11px] font-medium text-success sm:flex">
-              <span className="size-2 animate-pulse rounded-full bg-success" />
-              Platform live · EU corridors
-            </div>
           </div>
 
           <div className="flex items-center gap-2 md:gap-3">
@@ -177,7 +177,7 @@ export function AdminChrome({
               type="button"
               onClick={() => setNotificationsOpen(true)}
               className="relative rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-surface-high hover:text-foreground"
-              aria-label="Notifications"
+              aria-label={tc("notifications")}
             >
               <Bell className="size-[22px]" />
               {liveUnread > 0 ? (
@@ -196,7 +196,7 @@ export function AdminChrome({
                   {adminName}
                 </span>
                 <span className="truncate text-[11px] leading-tight text-muted-foreground">
-                  SUPER_ADMIN
+                  {t("adminRole")}
                 </span>
               </div>
             </div>
@@ -213,7 +213,7 @@ export function AdminChrome({
           <button
             type="button"
             className="absolute inset-0 bg-foreground/40"
-            aria-label="Close menu"
+            aria-label={tc("closeMenu")}
             onClick={() => setMenuOpen(false)}
           />
           <aside className="absolute inset-y-0 left-0 flex w-72 flex-col overflow-hidden bg-card shadow-xl">
@@ -230,7 +230,7 @@ export function AdminChrome({
                 type="button"
                 className="rounded-lg p-1.5 text-muted-foreground hover:bg-surface-high"
                 onClick={() => setMenuOpen(false)}
-                aria-label="Close"
+                aria-label={tc("close")}
               >
                 <X className="size-5" />
               </button>
@@ -268,7 +268,7 @@ export function AdminChrome({
                 className="flex w-full items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold text-destructive hover:bg-error-container/40"
               >
                 <LogOut className="size-3.5" />
-                Sign out
+                {tc("signOut")}
               </button>
             </div>
           </aside>
@@ -278,8 +278,8 @@ export function AdminChrome({
       <NotificationsDrawer
         open={notificationsOpen}
         onClose={() => setNotificationsOpen(false)}
-        title="Platform timeline"
-        description="Shipper loads, carrier bids, awards, and delivery events"
+        title={t("adminTimeline")}
+        description={tChrome("adminAlerts")}
         onUnreadChange={setLiveUnread}
       />
       <UnreadBadgeSync onCount={setLiveUnread} />

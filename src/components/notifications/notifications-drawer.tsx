@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useTranslations } from "next-intl";
 import { Bell, X } from "lucide-react";
 import { LiveNotifications } from "@/components/notifications/live-notifications";
 import { cn } from "@/lib/utils";
@@ -8,8 +9,8 @@ import { cn } from "@/lib/utils";
 export function NotificationsDrawer({
   open,
   onClose,
-  title = "Notifications",
-  description = "Live alerts for bids, awards, escrow, and delivery",
+  title,
+  description,
   onUnreadChange,
 }: {
   open: boolean;
@@ -18,6 +19,9 @@ export function NotificationsDrawer({
   description?: string;
   onUnreadChange?: (count: number) => void;
 }) {
+  const t = useTranslations("notifications");
+  const tc = useTranslations("common");
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -31,6 +35,9 @@ export function NotificationsDrawer({
     };
   }, [open, onClose]);
 
+  const heading = title || t("title");
+  const sub = description || t("empty");
+
   return (
     <div
       className={cn(
@@ -41,7 +48,7 @@ export function NotificationsDrawer({
     >
       <button
         type="button"
-        aria-label="Close notifications"
+        aria-label={tc("close")}
         className={cn(
           "absolute inset-0 bg-[#1A1F16]/40 backdrop-blur-[1px] transition-opacity duration-300",
           open ? "opacity-100" : "opacity-0",
@@ -52,7 +59,7 @@ export function NotificationsDrawer({
       <aside
         role="dialog"
         aria-modal
-        aria-label={title}
+        aria-label={heading}
         className={cn(
           "absolute inset-y-0 right-0 flex w-full max-w-full flex-col bg-card shadow-2xl transition-transform duration-300 ease-out",
           "sm:max-w-md sm:border-l sm:border-border",
@@ -66,21 +73,19 @@ export function NotificationsDrawer({
             </span>
             <div className="min-w-0">
               <h2 className="truncate text-base font-bold tracking-tight sm:text-lg">
-                {title}
+                {heading}
               </h2>
-              <p className="truncate text-[11px] text-muted-foreground">
-                {description}
-              </p>
+              <p className="truncate text-[11px] text-muted-foreground">{sub}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface-low px-3 text-sm font-semibold text-foreground transition-colors hover:bg-surface-high"
-            aria-label="Cancel"
+            aria-label={tc("close")}
           >
             <X className="size-4" />
-            <span>Cancel</span>
+            <span>{tc("close")}</span>
           </button>
         </div>
 

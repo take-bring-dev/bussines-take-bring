@@ -2,9 +2,11 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
+import { translateApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
 type RankedDriver = {
@@ -37,6 +39,9 @@ export function AssignFleetPanel({
 }) {
   const router = useRouter();
   const { push } = useToast();
+  const t = useTranslations("carrier");
+  const tc = useTranslations("common");
+  const te = useTranslations("apiErrors");
   const [vehicles, setVehicles] = useState<
     { id: string; label: string; plateNumber: string }[]
   >([]);
@@ -45,6 +50,27 @@ export function AssignFleetPanel({
   const [driverId, setDriverId] = useState(initialDriverId || "");
   const [loading, setLoading] = useState(false);
   const [loadingDrivers, setLoadingDrivers] = useState(true);
+
+  function bucketLabel(bucket: RankedDriver["bucket"], raw?: string) {
+    if (bucket === "nearby") return t("labelNearby");
+    if (bucket === "expected") return t("labelExpected");
+    if (raw?.toLowerCase().includes("busy")) return t("labelBusy");
+    return t("labelVacant");
+  }
+
+  function reasonLabel(d: RankedDriver) {
+    if (d.bucket === "nearby" && d.distanceKm != null) {
+      return d.reason.toLowerCase().includes("gps")
+        ? t("reasonGps", { km: d.distanceKm.toFixed(0) })
+        : t("reasonNearKm", { km: d.distanceKm.toFixed(0) });
+    }
+    if (d.bucket === "nearby") return t("bucketNearby");
+    if (d.bucket === "expected") return t("reasonExpected");
+    if (d.reason.toLowerCase().includes("no active")) return t("reasonVacant");
+    if (d.bucket === "vacant" && d.reason) return t("reasonBusy");
+    if (d.bucket === "vacant") return t("reasonVacant");
+    return t("reasonVacant");
+  }
 
   useEffect(() => {
     void (async () => {
@@ -62,7 +88,6 @@ export function AssignFleetPanel({
           const j = await dRes.json();
           setDrivers(j.drivers || []);
         } else {
-          // Fallback flat list
           const fallback = await fetch("/api/fleet/drivers");
           if (fallback.ok) {
             const j = await fallback.json();
@@ -99,13 +124,13 @@ export function AssignFleetPanel({
       bucket,
       label:
         bucket === "nearby"
-          ? "Already in / near pickup area"
+          ? t("bucketNearby")
           : bucket === "expected"
-            ? "Expected there by pickup time"
-            : "Vacant / other drivers",
+            ? t("bucketExpected")
+            : t("bucketVacant"),
       items: drivers.filter((d) => d.bucket === bucket),
     })).filter((g) => g.items.length > 0);
-  }, [drivers]);
+  }, [drivers, t]);
 
   async function save() {
     setLoading(true);
@@ -120,10 +145,10 @@ export function AssignFleetPanel({
       });
       const data = await res.json();
       if (!res.ok) {
-        push(data.error || "Assign failed", "error");
+        push(translateApiError(te, data.error, t("assignFailed")), "error");
         return;
       }
-      push("Driver & truck assigned", "success");
+      push(t("assignedOk"), "success");
       router.refresh();
     } finally {
       setLoading(false);
@@ -133,16 +158,14 @@ export function AssignFleetPanel({
   return (
     <div className="space-y-3 rounded-lg border border-border bg-surface-low p-4">
       <div>
-        <p className="text-sm font-semibold">Assign driver & truck</p>
-        <p className="mt-0.5 text-[11px] text-muted-foreground">
-          Drivers sorted: nearby first → expected by pickup → vacant.
-        </p>
+        <p className="text-sm font-semibold">{t("assignTitle")}</p>
+        <p className="mt-0.5 text-[11px] text-muted-foreground">{t("assignHint")}</p>
       </div>
 
       <div className="space-y-1.5">
-        <Label>Suggested drivers</Label>
+        <Label>{t("suggestedDrivers")}</Label>
         {loadingDrivers ? (
-          <p className="text-xs text-muted-foreground">Ranking drivers…</p>
+          <p className="text-xs text-muted-foreground">{t("rankingDrivers")}</p>
         ) : (
           <div className="max-h-64 space-y-3 overflow-y-auto rounded-md border border-border bg-card p-2">
             {grouped.map((g) => (
@@ -176,11 +199,11 @@ export function AssignFleetPanel({
                                 BUCKET_STYLE[d.bucket],
                               )}
                             >
-                              {d.bucketLabel}
+                              {bucketLabel(d.bucket, d.bucketLabel)}
                             </span>
                           </span>
                           <span className="text-[11px] text-muted-foreground">
-                            {d.reason}
+                            {reasonLabel(d)}
                             {d.vehicleLabel ? ` · ${d.vehicleLabel}` : ""}
                           </span>
                         </button>
@@ -192,7 +215,7 @@ export function AssignFleetPanel({
             ))}
             {drivers.length === 0 ? (
               <p className="px-2 py-3 text-xs text-muted-foreground">
-                No drivers in fleet yet.
+                {t("noDrivers")}
               </p>
             ) : null}
           </div>
@@ -201,7 +224,7 @@ export function AssignFleetPanel({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="assign-driver">Driver</Label>
+          <Label htmlFor="assign-driver">{t("driver")}</Label>
           <select
             id="assign-driver"
             className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
@@ -213,23 +236,23 @@ export function AssignFleetPanel({
               if (d?.vehicleId) setVehicleId(d.vehicleId);
             }}
           >
-            <option value="">Select driver</option>
+            <option value="">{t("selectDriver")}</option>
             {drivers.map((d) => (
               <option key={d.id} value={d.id}>
-                [{d.bucketLabel}] {d.fullName}
+                [{bucketLabel(d.bucket, d.bucketLabel)}] {d.fullName}
               </option>
             ))}
           </select>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="assign-truck">Truck</Label>
+          <Label htmlFor="assign-truck">{t("truck")}</Label>
           <select
             id="assign-truck"
             className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm"
             value={vehicleId}
             onChange={(e) => setVehicleId(e.target.value)}
           >
-            <option value="">Select truck</option>
+            <option value="">{t("selectTruck")}</option>
             {vehicles.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.label} ({v.plateNumber})
@@ -239,7 +262,7 @@ export function AssignFleetPanel({
         </div>
       </div>
       <Button size="sm" disabled={loading} onClick={() => void save()}>
-        {loading ? "Saving…" : "Save assignment"}
+        {loading ? tc("saving") : t("saveAssignment")}
       </Button>
     </div>
   );

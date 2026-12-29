@@ -22,7 +22,7 @@ export function kycRequirementsForRole(role: UserRole): KycDocRequirement[] {
         },
         {
           type: "VAT_PROOF",
-          label: "VAT certificate / VIES proof",
+          label: "VAT paper",
           required: true,
           hint: "Valid EU VAT ID evidence",
         },
@@ -55,7 +55,7 @@ export function kycRequirementsForRole(role: UserRole): KycDocRequirement[] {
         },
         {
           type: "VAT_PROOF",
-          label: "VAT certificate / VIES proof",
+          label: "VAT paper",
           required: true,
           hint: "Valid EU VAT ID evidence",
         },

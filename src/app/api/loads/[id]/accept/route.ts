@@ -106,7 +106,8 @@ export async function POST(
     userId: app.applicantUserId,
     type: "application.accepted",
     title: "Offer accepted",
-    body: `Your bid of ${priceLabel} on ${routeLabel} was accepted. Prepare for pickup.`,
+    body: `Your offer of ${priceLabel} on ${routeLabel} was accepted. Prepare for pickup.`,
+    vars: { price: priceLabel, route: routeLabel },
     payload: { loadId, applicationId: app.id },
     href: `/c/loads/${loadId}`,
   });
@@ -114,8 +115,11 @@ export async function POST(
   if (app.driverId) {
     await notifyDriverById(app.driverId, {
       type: "application.accepted",
-      title: "You won a load",
-      body: `${routeLabel} was awarded to your company. Prepare for pickup.`,
+      title: "You have a new job",
+      body: `${routeLabel} was assigned to your company. Prepare for pickup.`,
+      titleKey: "application_accepted_driver_title",
+      bodyKey: "application_accepted_driver_body",
+      vars: { route: routeLabel },
       payload: { loadId, applicationId: app.id },
       href: `/c/loads/${loadId}`,
     });
@@ -141,8 +145,9 @@ export async function POST(
   await notifyUser({
     userId: load.shipperId,
     type: "load.awarded",
-    title: "Your load has been accepted",
-    body: `A verified carrier was awarded ${routeLabel}. Settlement is handled by the platform.`,
+    title: "A carrier was assigned",
+    body: `Take & Bring assigned a carrier for ${routeLabel}. Payment is handled offline.`,
+    vars: { route: routeLabel },
     payload: {
       loadId,
       applicationId: app.id,

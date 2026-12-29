@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 
 /** Stitch-style bottom sheet (mobile) / centered dialog (desktop) */
@@ -20,6 +21,7 @@ export function Sheet({
   children: React.ReactNode;
   className?: string;
 }) {
+  const t = useTranslations("common");
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -39,7 +41,7 @@ export function Sheet({
     <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center">
       <button
         type="button"
-        aria-label="Close"
+        aria-label={t("close")}
         className="absolute inset-0 bg-[#1A1F16]/40 backdrop-blur-[1px]"
         onClick={onClose}
       />
@@ -63,6 +65,7 @@ export function Sheet({
           <button
             type="button"
             onClick={onClose}
+            aria-label={t("close")}
             className="flex size-7 items-center justify-center rounded border border-border text-muted-foreground hover:bg-surface-low"
           >
             <X className="size-4" />

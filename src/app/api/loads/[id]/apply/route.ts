@@ -22,6 +22,10 @@ export async function POST(
     return NextResponse.json({ error: kyc.error }, { status: kyc.status });
   }
 
+  const { traccarForbiddenResponse } = await import("@/lib/traccar-gate");
+  const traccarBlocked = await traccarForbiddenResponse(auth.user);
+  if (traccarBlocked) return traccarBlocked;
+
   const { id: loadId } = await context.params;
   const body = await request.json();
   const price = Number(body.proposedPrice);
@@ -121,8 +125,13 @@ export async function POST(
 
   await notifyAdmins({
     type: "admin.application.created",
-    title: "New bid on load",
-    body: `${carrierLabel} bid €${price.toFixed(2)} on ${routeLabel}`,
+    title: "New offer on a load",
+    body: `${carrierLabel} offered €${price.toFixed(2)} on ${routeLabel}`,
+    vars: {
+      name: carrierLabel,
+      price: `€${price.toFixed(2)}`,
+      route: routeLabel,
+    },
     payload: {
       loadId,
       applicationId: application.id,
@@ -138,8 +147,13 @@ export async function POST(
   if (driverId) {
     await notifyDriverById(driverId, {
       type: "application.driver_bid",
-      title: "Company bid on a load for you",
+      title: "Your company sent an offer",
       body: `${carrierLabel} offered €${price.toFixed(2)} on ${routeLabel}`,
+      vars: {
+        name: carrierLabel,
+        price: `€${price.toFixed(2)}`,
+        route: routeLabel,
+      },
       payload: { loadId, applicationId: application.id },
       href: `/c/loads/${loadId}`,
     });

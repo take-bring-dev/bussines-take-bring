@@ -2,14 +2,16 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { MapPinned } from "lucide-react";
 import { DriverRouteMap, type RouteStop } from "@/components/location/driver-route-map";
+import { getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth/session";
 import { geocodeAddress, googleMapsDirectionsUrl } from "@/lib/geocode";
 import { prisma } from "@/lib/db";
 
-export const metadata = {
-  title: "My route",
-  description: "Pickup and delivery stops with planned route for the driver.",
-};
+export async function generateMetadata() {
+  const t = await getTranslations("carrier");
+  const tm = await getTranslations("maps");
+  return { title: t("routeTitle"), description: tm("routeMeta") };
+}
 
 export default async function DriverRoutePage() {
   const user = await getSessionUser();
@@ -21,6 +23,11 @@ export default async function DriverRoutePage() {
   ) {
     redirect("/c");
   }
+
+  const t = await getTranslations("carrier");
+  const tm = await getTranslations("maps");
+  const tn = await getTranslations("nav");
+  const tc = await getTranslations("common");
 
   const driver =
     user.role === "CARRIER_DRIVER"
@@ -79,14 +86,14 @@ export default async function DriverRoutePage() {
             zip: load.pickupZip,
             city: load.pickupCity,
             country: load.pickupCountry,
-            label: load.pickupCompany || "Pickup",
+            label: load.pickupCompany || tc("pickup"),
           });
     if (pickup) {
       stops.push({
         id: `${load.id}-pickup`,
         kind: "pickup",
         seq: seq++,
-        label: load.pickupCompany || `Pickup · ${load.pickupCity}`,
+        label: load.pickupCompany || tm("pickupStop", { city: load.pickupCity }),
         address: `${load.pickupStreet}, ${load.pickupZip} ${load.pickupCity}`,
         lat: pickup.lat,
         lng: pickup.lng,
@@ -103,14 +110,15 @@ export default async function DriverRoutePage() {
             zip: load.deliveryZip,
             city: load.deliveryCity,
             country: load.deliveryCountry,
-            label: load.deliveryCompany || "Delivery",
+            label: load.deliveryCompany || tc("delivery"),
           });
     if (delivery) {
       stops.push({
         id: `${load.id}-delivery`,
         kind: "delivery",
         seq: seq++,
-        label: load.deliveryCompany || `Delivery · ${load.deliveryCity}`,
+        label:
+          load.deliveryCompany || tm("deliveryStop", { city: load.deliveryCity }),
         address: `${load.deliveryStreet}, ${load.deliveryZip} ${load.deliveryCity}`,
         lat: delivery.lat,
         lng: delivery.lng,
@@ -131,24 +139,21 @@ export default async function DriverRoutePage() {
           <MapPinned className="size-5" />
         </div>
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">My route</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Numbered pickup and delivery stops for your assigned loads. Open in
-            Google Maps for turn-by-turn navigation.
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("routeTitle")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{tm("routeHint")}</p>
         </div>
       </header>
 
       {applications.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border bg-surface-low p-8 text-center">
           <p className="text-sm text-muted-foreground">
-            No assigned / in-transit jobs yet.
+            {tm("noJobs")}
           </p>
           <Link
             href="/c/loads"
             className="mt-3 inline-block text-sm font-semibold text-brand-dark underline"
           >
-            View my jobs
+            {tn("myJobs")}
           </Link>
         </div>
       ) : (

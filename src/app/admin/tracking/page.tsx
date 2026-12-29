@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { MapPinned } from "lucide-react";
+import { getTranslations } from "next-intl/server";
 import { TrackingLiveMap } from "@/components/location/tracking-live-map";
 import { getSessionUser } from "@/lib/auth/session";
 
@@ -8,6 +9,8 @@ export default async function AdminTrackingPage() {
   if (!user) redirect("/login?next=/admin/tracking");
   if (user.role !== "SUPER_ADMIN") redirect("/login");
 
+  const t = await getTranslations("admin");
+
   return (
     <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-4 px-4 py-4 md:px-6 lg:px-8">
       <header className="flex items-start gap-3">
@@ -15,18 +18,15 @@ export default async function AdminTrackingPage() {
           <MapPinned className="size-5" />
         </div>
         <div>
-          <h1 className="text-lg font-bold tracking-tight">Live tracking</h1>
-          <p className="text-sm text-muted-foreground">
-            All fleet drivers on one map. Hover a pin for driver, vehicle, and
-            active load. Open a load for per-shipment tracking.
-          </p>
+          <h1 className="text-lg font-bold tracking-tight">{t("trackingTitle")}</h1>
+          <p className="text-sm text-muted-foreground">{t("trackingHintFleet")}</p>
         </div>
       </header>
 
       <TrackingLiveMap
         mode="fleet"
-        title="All drivers"
-        subtitle="Platform-wide · emoji = vehicle class · hover for load cargo & route"
+        title={t("trackingMapTitle")}
+        subtitle={t("trackingMapSubtitle")}
         loadHrefPrefix="/admin/loads"
         height={480}
       />

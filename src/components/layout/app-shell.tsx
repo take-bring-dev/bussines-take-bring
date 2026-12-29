@@ -265,7 +265,7 @@ export function AppShell({
         description={
           role === "admin"
             ? "Shipper loads, carrier bids, awards, and delivery events"
-            : "Bids, awards, escrow, and delivery alerts"
+            : "Load, award, and delivery alerts"
         }
         onUnreadChange={setLiveUnread}
       />

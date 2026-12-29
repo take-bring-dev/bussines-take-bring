@@ -42,6 +42,12 @@ yarn-error.log*
 # Local product notebook / living docs (never push)
 /_notebook/
 
+# Local static user manual / training (never push)
+/_user-manual/
+
+# Local DB flush + seed (credentials — never push)
+/scripts/reset-and-seed.local.mjs
+
 # vercel
 .vercel
 

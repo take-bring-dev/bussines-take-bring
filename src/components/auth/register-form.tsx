@@ -3,9 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { normalizeLocale } from "@/i18n/config";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { translateApiError } from "@/lib/api-error";
 
 type Field = {
   name: string;
@@ -23,6 +26,10 @@ type Props = {
 
 export function RegisterForm({ accountType, fields }: Props) {
   const router = useRouter();
+  const locale = useLocale();
+  const t = useTranslations("register");
+  const tc = useTranslations("common");
+  const te = useTranslations("apiErrors");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -33,6 +40,7 @@ export function RegisterForm({ accountType, fields }: Props) {
     const fd = new FormData(e.currentTarget);
     const payload: Record<string, unknown> = { accountType };
     for (const [k, v] of fd.entries()) payload[k] = String(v);
+    payload.language = normalizeLocale(locale);
 
     try {
       const res = await fetch("/api/auth/register", {
@@ -42,13 +50,13 @@ export function RegisterForm({ accountType, fields }: Props) {
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Registration failed");
+        setError(translateApiError(te, data.error, t("registrationFailed")));
         return;
       }
       router.push(data.redirectTo || "/activation");
       router.refresh();
     } catch {
-      setError("Network error. Try again.");
+      setError(tc("networkError"));
     } finally {
       setLoading(false);
     }
@@ -81,15 +89,13 @@ export function RegisterForm({ accountType, fields }: Props) {
           </div>
         ))}
       </div>
-      <p className="text-xs text-muted-foreground">
-        By continuing you agree to Terms & Privacy. Account starts in KYC review.
-      </p>
+      <p className="text-xs text-muted-foreground">{t("termsContinue")}</p>
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
       <Button type="submit" className="w-full" size="lg" disabled={loading}>
-        {loading ? "Creating account…" : "Create account"}
+        {loading ? t("creating") : t("createAccount")}
       </Button>
       <Button variant="ghost" className="w-full" asChild>
-        <Link href="/register">← Back</Link>
+        <Link href="/register">← {tc("back")}</Link>
       </Button>
     </form>
   );

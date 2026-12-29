@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Activity, Radio } from "lucide-react";
+import { getLocale, getTranslations } from "next-intl/server";
 import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth/session";
+import { localeTag } from "@/lib/format";
 
 function hrefFromPayload(payload: unknown): string | null {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return null;
@@ -14,6 +16,10 @@ export default async function AdminActivityPage() {
   const user = await getSessionUser();
   if (!user) redirect("/login?next=/admin/activity");
   if (user.role !== "SUPER_ADMIN") redirect("/login");
+
+  const t = await getTranslations("admin");
+  const tn = await getTranslations("nav");
+  const locale = await getLocale();
 
   const events = await prisma.notification.findMany({
     where: { userId: user.id },
@@ -27,19 +33,20 @@ export default async function AdminActivityPage() {
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-1.5 text-[11px] font-medium tracking-wider text-primary uppercase">
             <span className="size-2 animate-pulse rounded-full bg-primary-container" />
-            <span>Platform Control Center • Event stream</span>
+            <span>
+              {tn("platformOps")} · {t("activityTitle")}
+            </span>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight md:text-[32px] md:leading-10">
-            Live timeline
+            {t("activityTitle")}
           </h1>
           <p className="max-w-2xl text-sm text-muted-foreground md:text-base">
-            Every shipper load, carrier bid, award, transit, and delivery event —
-            click any row to open the related detail.
+            {t("activityHint")}
           </p>
         </div>
         <div className="flex items-center gap-1.5 rounded-lg bg-surface-container px-2 py-1.5 text-[11px] font-medium text-muted-foreground shadow-sm">
           <Radio className="size-4 text-primary" />
-          <span>{events.length} recent events</span>
+          <span>{t("recentEvents", { count: events.length })}</span>
         </div>
       </div>
 
@@ -47,10 +54,7 @@ export default async function AdminActivityPage() {
         {!events.length ? (
           <div className="flex flex-col items-center gap-2 px-4 py-16 text-center">
             <Activity className="size-8 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">
-              No platform events yet. When shippers publish or carriers bid, they
-              appear here.
-            </p>
+            <p className="text-sm text-muted-foreground">{t("activityEmpty")}</p>
           </div>
         ) : (
           <ol className="divide-y divide-border">
@@ -72,7 +76,7 @@ export default async function AdminActivityPage() {
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <p className="text-sm font-semibold">{n.title}</p>
                         <time className="shrink-0 text-[11px] text-muted-foreground">
-                          {n.createdAt.toLocaleString("de-DE")}
+                          {n.createdAt.toLocaleString(localeTag(locale))}
                         </time>
                       </div>
                       {n.body ? (

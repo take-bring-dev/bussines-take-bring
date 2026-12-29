@@ -131,7 +131,7 @@ model User {
   status       UserStatus @default(ACTIVE)
   name         String?
   phone        String?
-  language     String     @default("de")
+  language     String     @default("en")
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @updatedAt @map("updated_at")
 
@@ -241,6 +241,12 @@ model CarrierIndividualProfile {
   insuranceExpiry    DateTime?    @map("insurance_expiry")
   bankIban           String?      @map("bank_iban")
   bankAccountHolder  String?      @map("bank_account_holder")
+  trackingEnabled    Boolean      @default(true) @map("tracking_enabled")
+  /// Secret for Traccar Client HTTP push. Rotate anytime.
+  ingestToken        String?      @unique @map("ingest_token")
+  ingestTokenAt      DateTime?    @map("ingest_token_at")
+  /// Set on the first successful Traccar ingest. Dashboard stays locked until then.
+  traccarConfiguredAt DateTime?   @map("traccar_configured_at")
   createdAt          DateTime     @default(now()) @map("created_at")
   updatedAt          DateTime     @updatedAt @map("updated_at")
 
@@ -313,6 +319,8 @@ model Driver {
   /// Secret for Traccar Client / GPS Logger HTTP push (no cookies). Rotate anytime.
   ingestToken     String?      @unique @map("ingest_token")
   ingestTokenAt   DateTime?    @map("ingest_token_at")
+  /// Set on the first successful Traccar ingest. Dashboard stays locked until then.
+  traccarConfiguredAt DateTime? @map("traccar_configured_at")
   createdAt       DateTime     @default(now()) @map("created_at")
   updatedAt       DateTime     @updatedAt @map("updated_at")
 

@@ -61,7 +61,8 @@ export async function PATCH(request: Request) {
     if (missing.length) {
       return NextResponse.json(
         {
-          error: `Cannot approve — missing required docs: ${missing.map((m) => m.label).join(", ")}`,
+          error: "Cannot approve — missing required docs.",
+          missing: missing.map((m) => m.type),
         },
         { status: 400 },
       );
@@ -94,16 +95,27 @@ export async function PATCH(request: Request) {
       ? roleHome(target.role)
       : "/activation";
 
-  await notifyUser({
-    userId,
-    type: status === "APPROVED" ? "kyc.approved" : "kyc.rejected",
-    title: status === "APPROVED" ? "KYC approved" : "KYC rejected",
-    body:
-      status === "APPROVED"
-        ? "Your EU KYC is approved. You can use the marketplace now."
-        : note || "Please update your documents and resubmit.",
-    href,
-  });
+  if (status === "APPROVED" || status === "REJECTED") {
+    await notifyUser({
+      userId,
+      type: status === "APPROVED" ? "kyc.approved" : "kyc.rejected",
+      title: status === "APPROVED" ? "Documents approved" : "Documents need an update",
+      body:
+        status === "APPROVED"
+          ? "Your documents are approved. You can use the app now."
+          : note || "Please update your documents and send them again.",
+      vars: {
+        note: note || "Please update your documents and send them again.",
+      },
+      bodyKey:
+        status === "APPROVED"
+          ? "kyc_approved_body"
+          : note
+            ? "kyc_rejected_body"
+            : "kyc_rejected_body_default",
+      href,
+    });
+  }
 
   return NextResponse.json({ ok: true });
 }

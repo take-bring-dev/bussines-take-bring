@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 import { ACCESS_COOKIE, REFRESH_COOKIE } from "@/lib/auth/constants";
 
-const PROTECTED = ["/s", "/c", "/admin", "/activation"];
+const PROTECTED = ["/s", "/c", "/admin", "/activation", "/traccar-setup"];
 
 function getSecret() {
   const secret = process.env.PLATFORM_JWT_SECRET?.trim();
@@ -29,14 +29,19 @@ async function hasValidToken(request: NextRequest) {
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-pathname", pathname);
+
   const needsAuth = PROTECTED.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
-  if (!needsAuth) return NextResponse.next();
+  if (!needsAuth) {
+    return NextResponse.next({
+      request: { headers: requestHeaders },
+    });
+  }
 
   if (await hasValidToken(request)) {
-    const requestHeaders = new Headers(request.headers);
-    requestHeaders.set("x-pathname", pathname);
     return NextResponse.next({
       request: { headers: requestHeaders },
     });
@@ -48,5 +53,7 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/s/:path*", "/c/:path*", "/admin/:path*", "/activation", "/activation/:path*"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)",
+  ],
 };

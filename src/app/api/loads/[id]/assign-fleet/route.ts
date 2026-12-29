@@ -81,6 +81,7 @@ export async function POST(
       type: "application.driver_assigned",
       title: "You were assigned a load",
       body: `Your company assigned you to ${route}.`,
+      vars: { route },
       payload: { loadId, applicationId: application.id },
       href: `/c/loads/${loadId}`,
     });

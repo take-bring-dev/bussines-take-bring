@@ -8,6 +8,10 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: auth.status });
   }
 
+  const { traccarForbiddenResponse } = await import("@/lib/traccar-gate");
+  const traccarBlocked = await traccarForbiddenResponse(auth.user);
+  if (traccarBlocked) return traccarBlocked;
+
   const user = await prisma.user.findUnique({
     where: { id: auth.user.id },
     select: {
@@ -61,13 +65,31 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: auth.status });
   }
 
+  const { traccarForbiddenResponse } = await import("@/lib/traccar-gate");
+  const traccarBlocked = await traccarForbiddenResponse(auth.user);
+  if (traccarBlocked) return traccarBlocked;
+
   const body = await request.json().catch(() => ({}));
   const name =
     typeof body.name === "string" ? body.name.trim().slice(0, 120) : undefined;
   const phone =
     typeof body.phone === "string" ? body.phone.trim().slice(0, 40) : undefined;
 
-  if (name === undefined && phone === undefined) {
+  const language =
+    typeof body.language === "string" ? body.language.trim().toLowerCase() : undefined;
+  if (
+    language !== undefined &&
+    language !== "en" &&
+    language !== "de" &&
+    language !== "ro"
+  ) {
+    return NextResponse.json(
+      { error: "Language must be English, German, or Romanian." },
+      { status: 400 },
+    );
+  }
+
+  if (name === undefined && phone === undefined && language === undefined) {
     return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
   }
 
@@ -76,6 +98,7 @@ export async function PATCH(request: Request) {
     data: {
       ...(name !== undefined ? { name: name || null } : {}),
       ...(phone !== undefined ? { phone: phone || null } : {}),
+      ...(language !== undefined ? { language } : {}),
     },
     select: {
       id: true,
@@ -83,8 +106,18 @@ export async function PATCH(request: Request) {
       name: true,
       phone: true,
       role: true,
+      language: true,
     },
   });
 
-  return NextResponse.json({ ok: true, user });
+  const response = NextResponse.json({ ok: true, user });
+  if (language) {
+    const { LOCALE_COOKIE, localeCookieOptions } = await import("@/i18n/config");
+    response.cookies.set({
+      name: LOCALE_COOKIE,
+      value: language,
+      ...localeCookieOptions(),
+    });
+  }
+  return response;
 }

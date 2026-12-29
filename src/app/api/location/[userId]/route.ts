@@ -21,6 +21,10 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: auth.status });
   }
 
+  const { traccarForbiddenResponse } = await import("@/lib/traccar-gate");
+  const traccarBlocked = await traccarForbiddenResponse(auth.user);
+  if (traccarBlocked) return traccarBlocked;
+
   const { userId } = await context.params;
   const url = new URL(request.url);
   const trail = url.searchParams.get("trail") === "1";

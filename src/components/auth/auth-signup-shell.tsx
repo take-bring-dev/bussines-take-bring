@@ -1,5 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import { Check } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { AuthSplitShell } from "@/components/auth/auth-split-shell";
 import { cn } from "@/lib/utils";
 
@@ -11,36 +14,38 @@ export function AuthSignupShell({
   subtitle,
 }: {
   children: React.ReactNode;
-  /** Active step 2 label, e.g. "Company & VIES" */
   step2Label: string;
   step2Error?: boolean;
   title: string;
   subtitle?: string;
 }) {
+  const t = useTranslations("auth");
+  const tr = useTranslations("register");
+
   return (
     <AuthSplitShell
-      panelTitle="Hello, Friend!"
-      panelBody={"Enter your personal details\nand start your journey with us"}
+      panelTitle={t("panelHelloTitle")}
+      panelBody={t("panelHelloBody")}
       panelCtaHref="/"
-      panelCtaLabel="SIGN IN"
+      panelCtaLabel={t("panelSignInCta")}
       scrollable
     >
       <div className="flex w-full flex-col items-center pb-2">
-        <nav aria-label="Signup progress" className="mb-5 w-full shrink-0">
+        <nav aria-label={tr("signupProgress")} className="mb-5 w-full shrink-0">
           <div className="relative flex items-start justify-between gap-1 px-1">
             <div className="absolute left-[16%] right-[16%] top-3.5 h-0.5 bg-[#D4E88A]">
               <div className="h-full w-1/2 bg-[#556500]" />
             </div>
 
-            <Step done label="Role" sub="1" />
+            <Step done label={tr("stepRole")} sub="1" />
             <Step
               active={!step2Error}
               error={step2Error}
               label={step2Label}
               sub="2"
-              badge={!step2Error ? "Active" : undefined}
+              badge={!step2Error ? tr("stepActive") : undefined}
             />
-            <Step label="KYC" sub="3" muted />
+            <Step label={tr("stepKyc")} sub="3" muted />
           </div>
         </nav>
 
@@ -60,19 +65,19 @@ export function AuthSignupShell({
         </div>
 
         <p className="mt-7 text-center text-[0.85rem] text-[#454836]">
-          Already have an account?
+          {t("alreadyAccount")}
           <Link
             href="/"
             className="ml-1 font-semibold text-[#556500] hover:underline"
           >
-            sign in
+            {t("signIn")}
           </Link>
         </p>
         <Link
           href="/register"
           className="mt-2 mb-1 text-[0.8rem] text-[#767964] hover:underline"
         >
-          ← Change role
+          ← {tr("changeRole")}
         </Link>
       </div>
     </AuthSplitShell>

@@ -38,6 +38,9 @@ export async function GET() {
     const { kycForbiddenResponse } = await import("@/lib/kyc");
     const blocked = await kycForbiddenResponse(auth.user);
     if (blocked) return blocked;
+    const { traccarForbiddenResponse } = await import("@/lib/traccar-gate");
+    const traccarBlocked = await traccarForbiddenResponse(auth.user);
+    if (traccarBlocked) return traccarBlocked;
   }
 
   if (auth.user.role === "SHIPPER") {
@@ -235,8 +238,9 @@ export async function POST(request: Request) {
 
       await notifyAdmins({
         type: "admin.load.pending",
-        title: "New load awaiting review",
-        body: `${shipperLabel} submitted ${routeLabel}${priceLabel}`,
+        title: "New load waiting for review",
+        body: `${shipperLabel} sent ${routeLabel}${priceLabel}`,
+        vars: { name: shipperLabel, route: routeLabel, price: priceLabel },
         payload: {
           loadId: load.id,
           shipperId: auth.user.id,

@@ -1,10 +1,13 @@
+import { getTranslations } from "next-intl/server";
 import { RegisterHub } from "@/components/landing/register-hub";
 
-export const metadata = {
-  title: "Create Business Account",
-  description:
-    "Choose Shipper, Carrier Company, or Carrier Individual — EU VIES & CMR compliant onboarding.",
-};
+export async function generateMetadata() {
+  const t = await getTranslations("register");
+  return {
+    title: t("metaRegisterTitle"),
+    description: t("metaRegisterDescription"),
+  };
+}
 
 export default function RegisterPage() {
   return <RegisterHub />;

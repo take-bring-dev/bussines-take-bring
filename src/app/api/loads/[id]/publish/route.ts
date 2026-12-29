@@ -62,6 +62,7 @@ export async function POST(
         type: "load.published",
         title: "New load available",
         body: routeLabel,
+        vars: { route: routeLabel },
         payload: { loadId },
         href: "/c",
       },
@@ -71,8 +72,9 @@ export async function POST(
   await notifyUser({
     userId: load.shipperId,
     type: "load.admin_published",
-    title: "Your load is live",
-    body: `${routeLabel} is now open for carrier bids.`,
+    title: "Your load is open",
+    body: `${routeLabel} is now open for carrier offers.`,
+    vars: { route: routeLabel },
     payload: { loadId },
     href: `/s/loads/${loadId}`,
   });

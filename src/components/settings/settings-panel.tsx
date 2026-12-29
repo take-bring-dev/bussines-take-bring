@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   Bell,
   BellOff,
   BellRing,
   Building2,
+  Globe,
   Loader2,
   User,
 } from "lucide-react";
@@ -19,9 +21,11 @@ import { useToast } from "@/components/ui/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LanguageSwitcher } from "@/components/settings/language-switcher";
+import { translateApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 
-type Tab = "profile" | "notifications";
+type Tab = "profile" | "language" | "notifications";
 
 type ProfileUser = {
   id: string;
@@ -29,6 +33,7 @@ type ProfileUser = {
   name: string | null;
   phone: string | null;
   role: string;
+  language?: string;
   shipperProfile?: {
     companyName: string | null;
     vatId: string | null;
@@ -54,11 +59,15 @@ type ProfileUser = {
 };
 
 export function SettingsPanel({
-  title = "Settings",
+  title,
 }: {
   title?: string;
 }) {
   const { push } = useToast();
+  const t = useTranslations("settings");
+  const tc = useTranslations("common");
+  const ts = useTranslations("status");
+  const te = useTranslations("apiErrors");
   const [tab, setTab] = useState<Tab>("profile");
   const [user, setUser] = useState<ProfileUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -104,13 +113,13 @@ export function SettingsPanel({
       });
       const data = await res.json();
       if (!res.ok) {
-        push(data.error || "Save failed", "error");
+        push(translateApiError(te, data.error, t("saveFailed")), "error");
         return;
       }
       setUser((u) => (u ? { ...u, ...data.user } : u));
-      push("Profile updated", "success");
+      push(t("profileUpdated"), "success");
     } catch {
-      push("Network error", "error");
+      push(tc("networkError"), "error");
     } finally {
       setSaving(false);
     }
@@ -124,13 +133,13 @@ export function SettingsPanel({
         "Notification" in window ? Notification.permission : "denied",
       );
       if (res.ok) {
-        push("Push notifications enabled on this device", "success");
+        push(t("pushEnabled"), "success");
       } else if (res.reason === "denied") {
-        push("Permission denied in browser settings", "error");
+        push(t("permissionDenied"), "error");
       } else if (res.reason === "unsupported") {
-        push("Not supported — on iPhone use Add to Home Screen first", "error");
+        push(t("pushUnsupportedToast"), "error");
       } else {
-        push("Could not enable push", "error");
+        push(t("pushEnableFailed"), "error");
       }
     } finally {
       setPushBusy(false);
@@ -141,7 +150,7 @@ export function SettingsPanel({
     setPushBusy(true);
     try {
       await unregisterPushToken();
-      push("This device unsubscribed from push", "success");
+      push(t("unsubscribed"), "success");
     } finally {
       setPushBusy(false);
     }
@@ -151,8 +160,8 @@ export function SettingsPanel({
     setPushBusy(true);
     try {
       const res = await registerPushToken();
-      if (res.ok) push("Device re-registered", "success");
-      else push("Could not refresh token", "error");
+      if (res.ok) push(t("deviceReregistered"), "success");
+      else push(t("refreshFailed"), "error");
     } finally {
       setPushBusy(false);
     }
@@ -176,20 +185,26 @@ export function SettingsPanel({
     user?.carrierIndividual?.vatId ||
     null;
 
+  const kyc = user?.profile?.kycStatus;
+  const kycKey = kyc === "REJECTED" ? "KYC_REJECTED" : kyc;
+  const kycLabel =
+    kycKey && ts.has(kycKey) ? ts(kycKey as "APPROVED") : kyc;
+
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 md:px-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Manage your account and notification preferences
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {title || t("title")}
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
 
       <div className="flex flex-wrap gap-1.5">
         {(
           [
-            { key: "profile", label: "Profile settings", icon: User },
-            { key: "notifications", label: "Notification settings", icon: Bell },
+            { key: "profile", label: t("profileTab"), icon: User },
+            { key: "language", label: t("languageTab"), icon: Globe },
+            { key: "notifications", label: t("notificationsTab"), icon: Bell },
           ] as const
         ).map(({ key, label, icon: Icon }) => (
           <button
@@ -213,21 +228,21 @@ export function SettingsPanel({
         <div className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-sm">
           <div className="flex items-center gap-2 border-b border-border pb-3">
             <User className="size-4 text-primary" />
-            <h2 className="text-sm font-bold">Profile</h2>
+            <h2 className="text-sm font-bold">{t("profile")}</h2>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="settings-name">Display name</Label>
+              <Label htmlFor="settings-name">{t("displayName")}</Label>
               <Input
                 id="settings-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Your name"
+                placeholder={t("yourName")}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="settings-phone">Phone</Label>
+              <Label htmlFor="settings-phone">{tc("phone")}</Label>
               <Input
                 id="settings-phone"
                 value={phone}
@@ -238,7 +253,7 @@ export function SettingsPanel({
           </div>
 
           <div className="space-y-1.5">
-            <Label>Email</Label>
+            <Label>{tc("email")}</Label>
             <p className="rounded-lg border border-border bg-surface-low px-3 py-2 text-sm text-muted-foreground">
               {user?.email}
             </p>
@@ -248,18 +263,18 @@ export function SettingsPanel({
             <div className="rounded-lg border border-border bg-surface p-4">
               <div className="mb-2 flex items-center gap-2 text-xs font-bold tracking-wider uppercase">
                 <Building2 className="size-3.5 text-primary" />
-                Company
+                {tc("company")}
               </div>
               <div className="grid gap-2 text-sm sm:grid-cols-2">
                 {company ? (
                   <div>
-                    <p className="text-[11px] text-muted-foreground">Name</p>
+                    <p className="text-[11px] text-muted-foreground">{tc("name")}</p>
                     <p className="font-semibold">{company}</p>
                   </div>
                 ) : null}
                 {vat ? (
                   <div>
-                    <p className="text-[11px] text-muted-foreground">VAT</p>
+                    <p className="text-[11px] text-muted-foreground">{tc("vat")}</p>
                     <p className="font-mono font-semibold">{vat}</p>
                   </div>
                 ) : null}
@@ -267,18 +282,26 @@ export function SettingsPanel({
             </div>
           )}
 
-          {user?.profile?.kycStatus ? (
+          {kyc ? (
             <p className="text-xs text-muted-foreground">
-              KYC status:{" "}
-              <span className="font-semibold text-foreground">
-                {user.profile.kycStatus}
-              </span>
+              {t("documentStatus")}:{" "}
+              <span className="font-semibold text-foreground">{kycLabel}</span>
             </p>
           ) : null}
 
           <Button disabled={saving} onClick={() => void saveProfile()}>
-            {saving ? "Saving…" : "Save profile"}
+            {saving ? tc("saving") : t("saveProfile")}
           </Button>
+        </div>
+      ) : null}
+
+      {tab === "language" ? (
+        <div className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-sm">
+          <div className="flex items-center gap-2 border-b border-border pb-3">
+            <Globe className="size-4 text-primary" />
+            <h2 className="text-sm font-bold">{t("language")}</h2>
+          </div>
+          <LanguageSwitcher />
         </div>
       ) : null}
 
@@ -286,7 +309,7 @@ export function SettingsPanel({
         <div className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-sm">
           <div className="flex items-center gap-2 border-b border-border pb-3">
             <Bell className="size-4 text-primary" />
-            <h2 className="text-sm font-bold">Notification settings</h2>
+            <h2 className="text-sm font-bold">{t("pushTitle")}</h2>
           </div>
 
           <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-surface-low p-4">
@@ -297,20 +320,26 @@ export function SettingsPanel({
                 <BellOff className="mt-0.5 size-5 text-muted-foreground" />
               )}
               <div>
-                <p className="text-sm font-semibold">Push on this device</p>
+                <p className="text-sm font-semibold">{t("pushOnDevice")}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {!pushSupported
-                    ? "Not supported in this browser. On iPhone, add TBD to Home Screen first."
+                    ? t("pushUnsupported")
                     : permission === "granted"
-                      ? "Browser permission granted — alerts will arrive here."
+                      ? t("pushGranted")
                       : permission === "denied"
-                        ? "Blocked by the browser. Reset site permissions, then enable again."
-                        : "Not enabled yet. Allow notifications to get bid and escrow alerts."}
+                        ? t("pushDenied")
+                        : t("pushDefault")}
                 </p>
                 <p className="mt-2 text-[11px] font-medium text-muted-foreground">
-                  Status:{" "}
+                  {tc("status")}:{" "}
                   <span className="text-foreground">
-                    {pushSupported ? permission : "unsupported"}
+                    {!pushSupported
+                      ? t("permUnsupported")
+                      : permission === "granted"
+                        ? t("permGranted")
+                        : permission === "denied"
+                          ? t("permDenied")
+                          : t("permDefault")}
                   </span>
                 </p>
               </div>
@@ -323,7 +352,7 @@ export function SettingsPanel({
                 disabled={pushBusy || !pushSupported}
                 onClick={() => void enablePush()}
               >
-                {pushBusy ? "Working…" : "Enable notifications"}
+                {pushBusy ? t("working") : t("enableNotifications")}
               </Button>
             ) : (
               <>
@@ -332,23 +361,20 @@ export function SettingsPanel({
                   disabled={pushBusy}
                   onClick={() => void refreshToken()}
                 >
-                  Refresh device token
+                  {t("refreshToken")}
                 </Button>
                 <Button
                   variant="outline"
                   disabled={pushBusy}
                   onClick={() => void disablePush()}
                 >
-                  Unsubscribe this device
+                  {t("unsubscribe")}
                 </Button>
               </>
             )}
           </div>
 
-          <p className="text-[11px] text-muted-foreground">
-            In-app alerts always appear in the bell drawer. Push is per device —
-            enable on each phone or laptop you use.
-          </p>
+          <p className="text-[11px] text-muted-foreground">{t("pushHelp")}</p>
         </div>
       ) : null}
     </div>

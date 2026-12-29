@@ -86,10 +86,10 @@ export async function POST(
     await notifyUser({
       userId: escrow.carrierUserId,
       type: "escrow.authorized",
-      title: "Escrow funded",
-      body: `Shipper authorized ${formatMoney(Number(escrow.amount), escrow.currency)} for your load.`,
+      title: "Payment noted",
+      body: "Payment for your load was recorded.",
       payload: { loadId, escrowId: escrow.id },
-      href: "/c/earnings",
+      href: `/c/loads/${loadId}`,
     });
     return NextResponse.json({
       ok: true,

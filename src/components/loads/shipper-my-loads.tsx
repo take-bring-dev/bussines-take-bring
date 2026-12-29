@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import {
   ArrowRight,
   Calendar,
@@ -10,12 +11,9 @@ import {
   ChevronRight,
   Download,
   FileText,
-  Gavel,
   LayoutList,
   MapPin,
-  Navigation,
   PlusCircle,
-  Radio,
   Scale,
   Search,
   ShieldCheck,
@@ -23,7 +21,8 @@ import {
   Timer,
   Truck,
 } from "lucide-react";
-import { formatMoney, formatStatus } from "@/lib/format";
+import { formatMoney, localeTag } from "@/lib/format";
+import { labelIfPresent } from "@/lib/i18n-labels";
 import { cn } from "@/lib/utils";
 
 export type ShipperLoadCard = {
@@ -56,24 +55,6 @@ export type ShipperLoadCard = {
 type FilterKey = "all" | "market" | "assigned" | "transit";
 type SortKey = "urgency" | "created" | "target";
 
-function timeAgo(iso: string) {
-  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 48) return `${hrs}h ago`;
-  return `${Math.round(hrs / 24)}d ago`;
-}
-
-function formatWhen(iso: string) {
-  return new Date(iso).toLocaleString("de-DE", {
-    weekday: "short",
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 function isOnMarket(l: ShipperLoadCard) {
   return (
     l.status === "PUBLISHED" ||
@@ -96,47 +77,50 @@ function matchesFilter(l: ShipperLoadCard, filter: FilterKey) {
   }
 }
 
-function statusMeta(l: ShipperLoadCard) {
-  if (l.status === "IN_TRANSIT") {
-    return {
-      label: "IN TRANSIT (GPS LIVE)",
-      bar: "bg-brand-light",
-      chip: "bg-primary-container/40 text-on-primary-container",
-      live: true,
-    };
-  }
-  if (l.status === "ASSIGNED" || l.status === "OFFER_SELECTED") {
-    return {
-      label: "CARRIER ASSIGNED",
-      bar: "bg-success",
-      chip: "bg-success-container/50 text-success",
-      live: false,
-    };
-  }
-  if (l.status === "PUBLISHED" || l.status === "RECEIVING_OFFERS") {
-    return {
-      label: "ON MARKET · ADMIN REVIEWING",
-      bar: "bg-outline",
-      chip: "bg-surface-high text-muted-foreground",
-      live: true,
-    };
-  }
-  return {
-    label: formatStatus(l.status).toUpperCase(),
-    bar: "bg-outline",
-    chip: "bg-surface-high text-muted-foreground",
-    live: false,
-  };
-}
-
 const PAGE_SIZE = 5;
 
+function subscribeNow() {
+  return () => {};
+}
+
+function getNow() {
+  return Date.now();
+}
+
 export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
+  const locale = useLocale();
+  const t = useTranslations("shipper");
+  const tc = useTranslations("common");
+  const ts = useTranslations("status");
+  const tt = useTranslations("time");
+  const tv = useTranslations("vehicleClass");
+  const tTrack = useTranslations("tracking");
+  const tag = localeTag(locale);
+  const now = useSyncExternalStore(subscribeNow, getNow, getNow);
+
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<FilterKey>("all");
   const [sort, setSort] = useState<SortKey>("urgency");
   const [page, setPage] = useState(1);
   const [view, setView] = useState<"cards" | "dense">("cards");
+
+  function timeAgo(iso: string) {
+    const mins = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000));
+    if (mins < 60) return tt("minutesAgo", { count: mins });
+    const hrs = Math.round(mins / 60);
+    if (hrs < 48) return tt("hoursAgo", { count: hrs });
+    return tt("daysAgo", { count: Math.round(hrs / 24) });
+  }
+
+  function formatWhen(iso: string) {
+    return new Date(iso).toLocaleString(tag, {
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
 
   const counts = useMemo(() => {
     return {
@@ -195,13 +179,13 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
 
   function exportCsv() {
     const header = [
-      "reference",
-      "status",
-      "pickup",
-      "delivery",
-      "weightKg",
-      "acceptedCarrier",
-      "yourTarget",
+      t("csvReference"),
+      t("csvStatus"),
+      t("csvPickup"),
+      t("csvDelivery"),
+      t("csvWeight"),
+      t("csvCarrier"),
+      t("csvPrice"),
     ];
     const lines = [
       header.join(","),
@@ -229,10 +213,10 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
   }
 
   const pills: { key: FilterKey; label: string; count: number }[] = [
-    { key: "all", label: "All Loads", count: counts.all },
-    { key: "market", label: "On Market", count: counts.market },
-    { key: "assigned", label: "Assigned", count: counts.assigned },
-    { key: "transit", label: "In Transit", count: counts.transit },
+    { key: "all", label: t("allLoads"), count: counts.all },
+    { key: "market", label: t("onMarket"), count: counts.market },
+    { key: "assigned", label: t("assigned"), count: counts.assigned },
+    { key: "transit", label: t("inTransit"), count: counts.transit },
   ];
 
   return (
@@ -244,14 +228,14 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
           className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-card px-3 text-sm font-medium shadow-sm transition-all hover:bg-surface-container"
         >
           <Download className="size-[18px] text-muted-foreground" />
-          Export Manifest (CSV)
+          {t("exportCsv")}
         </button>
         <Link
           href="/s/loads/new"
           className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary-container px-3 text-sm font-semibold text-on-primary-container shadow-sm transition-all hover:bg-brand-light"
         >
           <PlusCircle className="size-[18px]" />
-          Publish New Spot Load
+          {t("createLoad")}
         </Link>
       </div>
 
@@ -266,7 +250,7 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
                 setPage(1);
               }}
               className="h-10 w-full rounded-lg bg-surface-low pr-4 pl-10 text-sm outline-none transition-all placeholder:text-muted-foreground focus:bg-card focus:ring-2 focus:ring-primary"
-              placeholder="Search by Load REF, city, postal code, commodity..."
+              placeholder={t("searchLoads")}
               type="search"
             />
           </div>
@@ -283,7 +267,7 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
                 )}
               >
                 <LayoutList className="size-4" />
-                <span className="hidden sm:inline">Cards View</span>
+                <span className="hidden sm:inline">{t("cardsView")}</span>
               </button>
               <button
                 type="button"
@@ -296,11 +280,11 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
                 )}
               >
                 <TableProperties className="size-4" />
-                <span className="hidden sm:inline">Dense Grid</span>
+                <span className="hidden sm:inline">{t("tableView")}</span>
               </button>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="text-[11px] text-muted-foreground">Sort by:</span>
+              <span className="text-[11px] text-muted-foreground">{t("sortBy")}</span>
               <select
                 value={sort}
                 onChange={(e) => {
@@ -309,9 +293,9 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
                 }}
                 className="h-10 cursor-pointer rounded-lg bg-surface-low px-3 text-xs outline-none"
               >
-                <option value="urgency">Urgency / Earliest Pickup</option>
-                <option value="target">Your Target Rate</option>
-                <option value="created">Recently Created</option>
+                <option value="urgency">{t("sortPickup")}</option>
+                <option value="target">{t("sortPrice")}</option>
+                <option value="created">{t("sortCreated")}</option>
               </select>
             </div>
           </div>
@@ -319,7 +303,7 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
 
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
           <span className="mr-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-            Status:
+            {t("filterStatus")}
           </span>
           {pills.map((p) => (
             <button
@@ -353,22 +337,21 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
       <div className={cn("flex flex-col gap-4", view === "dense" && "gap-2")}>
         {!pageRows.length ? (
           <div className="rounded-lg bg-card p-10 text-center shadow-sm">
-            <p className="text-sm font-semibold">No consignments match this filter</p>
+            <p className="text-sm font-semibold">{t("filterEmptyTitle")}</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Publish a spot load or clear filters to see your board.
+              {t("filterEmptyBody")}
             </p>
             <Link
               href="/s/loads/new"
               className="mt-4 inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary-container px-4 text-sm font-semibold text-on-primary-container"
             >
               <PlusCircle className="size-4" />
-              Publish New Spot Load
+              {t("createLoad")}
             </Link>
           </div>
         ) : null}
 
         {pageRows.map((load) => {
-          const meta = statusMeta(load);
           const ref =
             load.reference || `TB-${load.id.slice(0, 8).toUpperCase()}`;
           const isAssigned =
@@ -378,6 +361,12 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
           const target = load.suggestedBudgetEur
             ? Number(load.suggestedBudgetEur)
             : null;
+          const statusLabel = labelIfPresent(ts, load.status, load.status);
+          const vehicleLabel = labelIfPresent(
+            tv,
+            load.requiredVehicleClass,
+            load.requiredVehicleClass,
+          );
 
           return (
             <article
@@ -387,7 +376,7 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
                 view === "dense" ? "p-4" : "p-6",
               )}
             >
-              <div className={cn("absolute top-0 bottom-0 left-0 w-1.5", meta.bar)} />
+              <div className="absolute top-0 bottom-0 left-0 w-1.5 bg-primary-container" />
 
               <div className="flex flex-1 flex-col justify-between gap-4">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -395,97 +384,71 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
                     {ref}
                   </span>
                   <span className="rounded bg-surface-low px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                    {formatStatus(load.requiredVehicleClass)}
+                    {vehicleLabel}
                   </span>
-                  <span
-                    className={cn(
-                      "flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold",
-                      meta.chip,
-                    )}
-                  >
-                    {meta.live ? (
-                      <span className="size-2 animate-ping rounded-full bg-primary" />
-                    ) : (
-                      <CheckCircle2 className="size-3.5" />
-                    )}
-                    {meta.label}
+                  <span className="flex items-center gap-1 rounded-full bg-surface-high px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground">
+                    {statusLabel}
                   </span>
-                  <span className="ml-auto text-[11px] text-muted-foreground">
-                    Created {timeAgo(load.createdAt)}
+                  <span className="ml-auto text-[11px] text-muted-foreground" suppressHydrationWarning>
+                    {t("createdAgo", { ago: timeAgo(load.createdAt) })}
                   </span>
                 </div>
 
-                {!isTransit ? (
-                  <div className="grid grid-cols-1 gap-4 rounded-lg bg-surface-low/50 p-4 md:grid-cols-2">
-                    <div className="flex items-start gap-2">
-                      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-container text-primary">
-                        <Radio className="size-[18px]" />
-                      </div>
-                      <div className="flex flex-col">
-                        <span className="font-mono text-sm font-bold">
-                          {load.pickupCountry}-{load.pickupZip} {load.pickupCity}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {load.pickupCompany || load.pickupStreet}
-                        </span>
-                        <span className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-primary">
-                          <Timer className="size-3.5" />
-                          Pickup: {formatWhen(load.pickupWindowStart)}
-                        </span>
-                      </div>
+                <div className="grid grid-cols-1 gap-4 rounded-lg bg-surface-low/50 p-4 md:grid-cols-2">
+                  <div className="flex items-start gap-2">
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-container text-primary">
+                      <MapPin className="size-[18px]" />
                     </div>
-                    <div className="flex items-start gap-2">
-                      <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-container text-success">
-                        <MapPin className="size-[18px]" />
-                      </div>
-                      <div className="flex flex-col">
-                        <span className="font-mono text-sm font-bold">
-                          {load.deliveryCountry}-{load.deliveryZip}{" "}
-                          {load.deliveryCity}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {load.deliveryCompany || load.deliveryStreet}
-                        </span>
-                        <span className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-success">
-                          <Calendar className="size-3.5" />
-                          Delivery: {formatWhen(load.deliveryWindowEnd)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-1.5 rounded-lg bg-surface-low/60 p-4">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-mono font-bold">
+                    <div className="flex flex-col">
+                      <span className="font-mono text-sm font-bold">
                         {load.pickupCountry}-{load.pickupZip} {load.pickupCity}
                       </span>
-                      <span className="font-mono font-bold">
+                      <span className="text-xs text-muted-foreground">
+                        {load.pickupCompany || load.pickupStreet}
+                      </span>
+                      <span className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-primary">
+                        <Timer className="size-3.5" />
+                        {tc("pickup")}: {formatWhen(load.pickupWindowStart)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-container text-success">
+                      <MapPin className="size-[18px]" />
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="font-mono text-sm font-bold">
                         {load.deliveryCountry}-{load.deliveryZip}{" "}
                         {load.deliveryCity}
                       </span>
-                    </div>
-                    <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-surface-high">
-                      <div className="h-2.5 rounded-full bg-primary" style={{ width: "55%" }} />
-                    </div>
-                    <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
-                      <span className="font-mono">In transit · GPS live</span>
-                      <span className="flex items-center gap-1 font-semibold text-success">
-                        <Timer className="size-3.5" />
-                        ETA: {formatWhen(load.deliveryWindowEnd)}
+                      <span className="text-xs text-muted-foreground">
+                        {load.deliveryCompany || load.deliveryStreet}
+                      </span>
+                      <span className="mt-1 flex items-center gap-1 text-[11px] font-semibold text-success">
+                        <Calendar className="size-3.5" />
+                        {tc("delivery")}: {formatWhen(load.deliveryWindowEnd)}
                       </span>
                     </div>
                   </div>
-                )}
+                </div>
+
+                {isTransit ? (
+                  <p className="text-xs text-muted-foreground">
+                    {tTrack("mapEmpty")} · {tc("delivery")}: {formatWhen(load.deliveryWindowEnd)}
+                  </p>
+                ) : null}
 
                 <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[11px] text-muted-foreground">
                   <span className="flex items-center gap-1">
                     <Scale className="size-4" />
-                    {load.weightKg.toLocaleString("de-DE")} kg
+                    {t("weightWithUnit", {
+                      weight: load.weightKg.toLocaleString(tag),
+                    })}
                   </span>
                   {load.palletCount ? (
                     <span className="flex items-center gap-1">
                       <LayoutList className="size-4" />
-                      {load.palletCount} pallets
+                      {t("palletCount", { count: load.palletCount })}
                     </span>
                   ) : null}
                   <span className="flex items-center gap-1">
@@ -495,12 +458,12 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
                   </span>
                   <span className="flex items-center gap-1">
                     <ShieldCheck className="size-4" />
-                    ADR: {load.hazardous ? "Yes" : "None"}
+                    {t("hazardousAdr")}: {load.hazardous ? t("adrYes") : t("adrNo")}
                   </span>
                   {load.acceptedCarrier ? (
                     <span className="flex items-center gap-1 font-semibold text-foreground">
                       <CheckCircle2 className="size-4 text-success" />
-                      Awarded: {load.acceptedCarrier}
+                      {t("assignedTo", { name: load.acceptedCarrier })}
                     </span>
                   ) : null}
                 </div>
@@ -511,13 +474,13 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
                   <>
                     <div className="flex flex-col gap-1.5">
                       <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-                        Your Target Indication
+                        {t("yourTarget")}
                       </span>
                       <span className="font-mono text-xl font-bold">
-                        {target != null ? formatMoney(target) : "—"}
+                        {target != null ? formatMoney(target, "EUR", locale) : tc("dash")}
                       </span>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        Platform admin reviews carrier bids and awards.
+                        {t("adminAwards")}
                       </p>
                     </div>
                     <div className="mt-4 flex flex-col gap-1.5">
@@ -525,14 +488,14 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
                         href={`/s/loads/${load.id}`}
                         className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary-container px-3 text-sm font-bold text-on-primary-container shadow-sm transition-all hover:bg-brand-light"
                       >
-                        Open Load Details
+                        {t("openDetails")}
                         <ArrowRight className="size-[18px]" />
                       </Link>
                       <Link
                         href={`/s/loads/new`}
                         className="inline-flex h-8 items-center justify-center rounded bg-surface-container text-xs font-medium transition-colors hover:bg-surface-high"
                       >
-                        New Similar
+                        {t("newSimilar")}
                       </Link>
                     </div>
                   </>
@@ -542,14 +505,14 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
                   <>
                     <div className="flex flex-col gap-1.5">
                       <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-                        Your Target Rate
+                        {t("yourTarget")}
                       </span>
                       <div className="flex items-baseline gap-2">
                         <span className="font-mono text-xl font-bold">
-                          {target != null ? formatMoney(target) : "—"}
+                          {target != null ? formatMoney(target, "EUR", locale) : tc("dash")}
                         </span>
                         <span className="text-[11px] font-semibold text-success">
-                          Awarded
+                          {t("awarded")}
                         </span>
                       </div>
                       {load.acceptedCarrier ? (
@@ -561,7 +524,7 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
                     </div>
                     <div className="mt-4 flex flex-col gap-1.5">
                       <Link
-                        href={`/s/loads/${load.id}`}
+                        href={isTransit ? "/s/tracking" : `/s/loads/${load.id}`}
                         className={cn(
                           "inline-flex h-10 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-semibold shadow-sm transition-all",
                           isTransit
@@ -569,17 +532,7 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
                             : "bg-card text-foreground hover:bg-surface-container",
                         )}
                       >
-                        {isTransit ? (
-                          <>
-                            <Radio className="size-[18px]" />
-                            Live Telematics & Geofence
-                          </>
-                        ) : (
-                          <>
-                            <FileText className="size-[18px] text-success" />
-                            Track Consignment & e-CMR
-                          </>
-                        )}
+                        {isTransit ? t("track") : t("viewLoad")}
                       </Link>
                     </div>
                   </>
@@ -593,12 +546,11 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
       <div className="mt-1 flex flex-col items-center justify-between gap-4 rounded-lg bg-card p-4 shadow-sm sm:flex-row">
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>
-            Showing <strong className="text-foreground">{pageRows.length}</strong> of{" "}
-            <strong className="text-foreground">{filtered.length}</strong> consignments
+            {t("showingLoads", { shown: pageRows.length, total: filtered.length })}
           </span>
           <span className="text-outline">•</span>
           <span className="font-mono text-[12px]">
-            Page {safePage} of {totalPages}
+            {tc("pageOf", { page: safePage, total: totalPages })}
           </span>
         </div>
         <div className="flex items-center gap-1">
@@ -609,7 +561,7 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
             className="flex h-9 items-center gap-1 rounded-lg bg-surface-low px-3 text-xs text-muted-foreground hover:text-foreground disabled:opacity-40"
           >
             <ChevronLeft className="size-[18px]" />
-            Previous
+            {tc("previous")}
           </button>
           {Array.from({ length: totalPages }, (_, i) => i + 1)
             .slice(0, 5)
@@ -634,28 +586,9 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             className="flex h-9 items-center gap-1 rounded-lg bg-surface-low px-3 text-xs transition-colors hover:bg-surface-container disabled:opacity-40"
           >
-            Next
+            {tc("next")}
             <ChevronRight className="size-[18px]" />
           </button>
-        </div>
-      </div>
-
-      <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-low px-4 py-2 text-[11px] text-muted-foreground">
-        <div className="flex flex-wrap items-center gap-4">
-          <span className="flex items-center gap-1.5">
-            <ShieldCheck className="size-4 text-success" />
-            EU Cabotage Regulation Compliant (EC 1072/2009)
-          </span>
-          <span className="hidden text-outline md:inline">•</span>
-          <span className="flex items-center gap-1.5">
-            <Gavel className="size-4 text-success" />
-            Awards mediated by platform admin
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="size-2 rounded-full bg-success" />
-          <span>Frankfurt Cloud Dispatch Sync Active</span>
-          <Navigation className="size-3.5 opacity-50" />
         </div>
       </div>
     </div>
