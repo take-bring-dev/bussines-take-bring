@@ -155,6 +155,7 @@
     "allowTitle": "Benachrichtigungen erlauben?",
     "allowBody": "Hinweise zu Ladungen, Angeboten, Vergaben und Zustellung auf diesem Gerät. Sie können das jederzeit in den Einstellungen ändern.",
     "allow": "Benachrichtigungen erlauben",
+    "allowShort": "Erlauben",
     "enabling": "Aktivieren…",
     "enabled": "Benachrichtigungen aktiviert",
     "blocked": "Benachrichtigungen blockiert — später in den Einstellungen aktivieren",

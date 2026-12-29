@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { Bell, X } from "lucide-react";
+import { AllowNotificationsButton } from "@/components/notifications/allow-notifications-button";
 import { LiveNotifications } from "@/components/notifications/live-notifications";
 import { cn } from "@/lib/utils";
 
@@ -78,15 +79,18 @@ export function NotificationsDrawer({
               <p className="truncate text-[11px] text-muted-foreground">{sub}</p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface-low px-3 text-sm font-semibold text-foreground transition-colors hover:bg-surface-high"
-            aria-label={tc("close")}
-          >
-            <X className="size-4" />
-            <span>{tc("close")}</span>
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <AllowNotificationsButton />
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface-low px-3 text-sm font-semibold text-foreground transition-colors hover:bg-surface-high"
+              aria-label={tc("close")}
+            >
+              <X className="size-4" />
+              <span>{tc("close")}</span>
+            </button>
+          </div>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">

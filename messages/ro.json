@@ -155,6 +155,7 @@
     "allowTitle": "Permiteți notificările?",
     "allowBody": "Primiți alerte despre încărcături, oferte, atribuiri și livrare pe acest dispozitiv. Puteți schimba oricând din Setări.",
     "allow": "Permite notificările",
+    "allowShort": "Permite",
     "enabling": "Se activează…",
     "enabled": "Notificări activate",
     "blocked": "Notificări blocate — activați mai târziu din Setări",

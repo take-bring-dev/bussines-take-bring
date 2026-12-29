@@ -155,6 +155,7 @@
     "allowTitle": "Allow notifications?",
     "allowBody": "Get alerts for loads, offers, awards, and delivery updates on this device. You can change this anytime in Settings.",
     "allow": "Allow notifications",
+    "allowShort": "Allow",
     "enabling": "Enabling…",
     "enabled": "Notifications enabled",
     "blocked": "Notifications blocked — enable later in Settings",
