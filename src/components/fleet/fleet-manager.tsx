@@ -28,6 +28,7 @@ type Vehicle = {
   plateNumber: string;
   vehicleClass: string;
   payloadKg: number;
+  refrigerated?: boolean;
   status: string;
   drivers?: { id: string; fullName: string }[];
 };
@@ -116,6 +117,7 @@ export function FleetManager({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tempPassword, setTempPassword] = useState<string | null>(null);
+  const [driverMailSent, setDriverMailSent] = useState(true);
   const [createdGps, setCreatedGps] = useState<TraccarSetupCreds | null>(null);
   const [search, setSearch] = useState("");
   const [vehicleFilter, setVehicleFilter] = useState<VehicleFilter>("all");
@@ -130,6 +132,7 @@ export function FleetManager({
     plateNumber: "",
     vehicleClass: "VAN_3_5T",
     payloadKg: "1500",
+    refrigerated: false,
   });
   const [dForm, setDForm] = useState({
     fullName: "",
@@ -250,6 +253,7 @@ export function FleetManager({
         plateNumber: "",
         vehicleClass: "VAN_3_5T",
         payloadKg: "1500",
+        refrigerated: false,
       });
       push(t("vehicleAdded"), "success");
       await refreshLists();
@@ -261,6 +265,7 @@ export function FleetManager({
   async function createDriver() {
     setError(null);
     setTempPassword(null);
+    setDriverMailSent(true);
     setCreatedGps(null);
     setLoading(true);
     try {
@@ -278,6 +283,7 @@ export function FleetManager({
         return;
       }
       setTempPassword(data.temporaryPassword || null);
+      setDriverMailSent(data.mailSent !== false);
       if (data.gps) {
         setCreatedGps({
           serverUrl: data.gps.serverUrl,
@@ -297,7 +303,11 @@ export function FleetManager({
         licenceClass: "",
         vehicleId: "",
       });
-      push(t("driverCreated"), "success");
+      if (data.mailSent === false) {
+        push(t("driverCreatedMailFailed"), "error");
+      } else {
+        push(t("driverCreated"), "success");
+      }
       await refreshLists();
     } finally {
       setLoading(false);
@@ -477,6 +487,7 @@ export function FleetManager({
                   <p className="font-mono text-[11px] text-muted-foreground">
                     {v.plateNumber} · {vehicleLabel(v.vehicleClass)} ·{" "}
                     {v.payloadKg.toLocaleString(tag)} {tc("kg")}
+                    {v.refrigerated ? ` · ${t("refrigeratedTruck")}` : ""}
                   </p>
                   <p className="text-[11px] text-muted-foreground">
                     {t("driverOnTruck")}{" "}
@@ -491,6 +502,29 @@ export function FleetManager({
                 </div>
                 <StatusBadge status={v.status} />
               </div>
+              <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs">
+                <input
+                  type="checkbox"
+                  checked={Boolean(v.refrigerated)}
+                  onChange={(e) => {
+                    const next = e.target.checked;
+                    void (async () => {
+                      const res = await fetch(`/api/fleet/vehicles/${v.id}`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ refrigerated: next }),
+                      });
+                      if (!res.ok) {
+                        push(t("failed"), "error");
+                        return;
+                      }
+                      await refreshLists();
+                    })();
+                  }}
+                  className="size-4 rounded accent-[var(--brand-dark)]"
+                />
+                {t("refrigeratedTruck")}
+              </label>
             </article>
           ))}
         </div>
@@ -635,6 +669,17 @@ export function FleetManager({
               }
             />
           </div>
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={vForm.refrigerated}
+              onChange={(e) =>
+                setVForm((s) => ({ ...s, refrigerated: e.target.checked }))
+              }
+              className="size-4 rounded accent-[var(--brand-dark)]"
+            />
+            {t("refrigeratedTruck")}
+          </label>
           {error ? <p className="text-sm text-destructive">{error}</p> : null}
           <Button disabled={loading} onClick={() => void createVehicle()}>
             {loading ? tc("saving") : t("saveVehicle")}
@@ -767,6 +812,7 @@ export function FleetManager({
         onClose={() => {
           setDriverOpen(false);
           setTempPassword(null);
+          setDriverMailSent(true);
           setCreatedGps(null);
           setError(null);
         }}
@@ -780,7 +826,7 @@ export function FleetManager({
                 <p className="font-semibold">{t("tempPassword")}</p>
                 <p className="mt-1 font-mono text-base">{tempPassword}</p>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  {t("tempPasswordHint")}
+                  {driverMailSent ? t("tempPasswordHint") : t("tempPasswordMailFailed")}
                 </p>
               </div>
               {createdGps ? (
@@ -795,6 +841,7 @@ export function FleetManager({
                 onClick={() => {
                   setDriverOpen(false);
                   setTempPassword(null);
+                  setDriverMailSent(true);
                   setCreatedGps(null);
                 }}
               >

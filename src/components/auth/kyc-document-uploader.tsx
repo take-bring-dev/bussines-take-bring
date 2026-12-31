@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { CheckCircle2, FileUp, Loader2, PencilLine, Upload } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -21,12 +22,18 @@ type DocRow = {
   type: string;
   fileName: string;
   status: string;
+  startsAt: string | null;
+  expiresAt: string | null;
   createdAt: string;
 };
 
 type Payload = {
+  role: string;
   kycStatus: string;
   kycNote: string | null;
+  refrigeratedConsentAt: string | null;
+  needsRefrigeratedConsent: boolean;
+  needsInsuranceDates: boolean;
   requirements: Requirement[];
   documents: DocRow[];
   missingRequired: string[];
@@ -35,6 +42,7 @@ type Payload = {
 
 type StagedFile = {
   file: File;
+  startsAt?: string;
   expiresAt?: string;
 };
 
@@ -51,6 +59,7 @@ export function KycDocumentUploader({
 }: {
   onSubmitted?: () => void;
 }) {
+  const router = useRouter();
   const { push } = useToast();
   const t = useTranslations("kyc");
   const ts = useTranslations("status");
@@ -59,6 +68,9 @@ export function KycDocumentUploader({
   const [data, setData] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
   const [staged, setStaged] = useState<Record<string, StagedFile>>({});
+  const [insuranceStart, setInsuranceStart] = useState("");
+  const [insuranceExpiry, setInsuranceExpiry] = useState("");
+  const [consent, setConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [editing, setEditing] = useState(false);
 
@@ -72,6 +84,10 @@ export function KycDocumentUploader({
         return;
       }
       setData(json);
+      setConsent(Boolean(json.refrigeratedConsentAt));
+      const insurance = json.documents.find((doc) => doc.type === "CARRIER_INSURANCE");
+      setInsuranceStart(insurance?.startsAt ? insurance.startsAt.slice(0, 10) : "");
+      setInsuranceExpiry(insurance?.expiresAt ? insurance.expiresAt.slice(0, 10) : "");
       if (
         json.kycStatus === "SUBMITTED" &&
         json.missingRequired.length > 0
@@ -96,7 +112,14 @@ export function KycDocumentUploader({
       push(t("tooLarge"), "error");
       return;
     }
-    setStaged((prev) => ({ ...prev, [type]: { file } }));
+    setStaged((prev) => ({
+      ...prev,
+      [type]: {
+        file,
+        startsAt: type === "CARRIER_INSURANCE" ? insuranceStart : undefined,
+        expiresAt: type === "CARRIER_INSURANCE" ? insuranceExpiry : undefined,
+      },
+    }));
     push(t("fileReady", { name: file.name }), "success");
   }
 
@@ -114,24 +137,70 @@ export function KycDocumentUploader({
   const approved = data?.kycStatus === "APPROVED";
   const canEditFiles = !approved && (!waitingOnAdmin || editing);
 
+  const insuranceDatesReady = useMemo(() => {
+    if (!data?.needsInsuranceDates) return true;
+    if (!insuranceStart || !insuranceExpiry) return false;
+    return insuranceExpiry > insuranceStart;
+  }, [data, insuranceStart, insuranceExpiry]);
+
+  const consentReady = !data?.needsRefrigeratedConsent || consent;
+
   const canSubmit = useMemo(() => {
     if (!data || approved) return false;
     if (waitingOnAdmin && !editing) return false;
-    return data.requirements
+    if (!insuranceDatesReady || !consentReady) return false;
+    const filesReady = data.requirements
       .filter((r) => r.required)
       .every((r) => latestByType.has(r.type) || staged[r.type]);
-  }, [data, latestByType, staged, approved, waitingOnAdmin, editing]);
+    if (!filesReady) return false;
+    if (data.needsInsuranceDates) {
+      const existing = latestByType.get("CARRIER_INSURANCE");
+      const datesMatchSaved =
+        existing?.startsAt?.slice(0, 10) === insuranceStart &&
+        existing?.expiresAt?.slice(0, 10) === insuranceExpiry;
+      if (!staged.CARRIER_INSURANCE && !datesMatchSaved) return false;
+    }
+    return true;
+  }, [
+    data,
+    latestByType,
+    staged,
+    approved,
+    waitingOnAdmin,
+    editing,
+    insuranceDatesReady,
+    consentReady,
+    insuranceStart,
+    insuranceExpiry,
+  ]);
 
   async function submitPackage() {
     if (!data || !canSubmit) return;
     setSubmitting(true);
     try {
       const entries = Object.entries(staged);
-      for (const [type, { file, expiresAt }] of entries) {
+      const savedInsurance = latestByType.get("CARRIER_INSURANCE");
+      const savedDatesMatch =
+        savedInsurance?.startsAt?.slice(0, 10) === insuranceStart &&
+        savedInsurance?.expiresAt?.slice(0, 10) === insuranceExpiry;
+      if (
+        data.needsInsuranceDates &&
+        !staged.CARRIER_INSURANCE &&
+        savedInsurance &&
+        !savedDatesMatch
+      ) {
+        push(t("insuranceReplaceForDates"), "error");
+        setSubmitting(false);
+        return;
+      }
+      for (const [type, { file }] of entries) {
         const form = new FormData();
         form.set("type", type);
         form.set("file", file);
-        if (expiresAt) form.set("expiresAt", expiresAt);
+        if (type === "CARRIER_INSURANCE") {
+          form.set("startsAt", insuranceStart);
+          form.set("expiresAt", insuranceExpiry);
+        }
         const res = await fetch("/api/kyc/documents", {
           method: "POST",
           body: form,
@@ -146,7 +215,13 @@ export function KycDocumentUploader({
         }
       }
 
-      const res = await fetch("/api/kyc/submit", { method: "POST" });
+      const res = await fetch("/api/kyc/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          refrigeratedConsent: data.needsRefrigeratedConsent ? consent : undefined,
+        }),
+      });
       const json = await res.json();
       if (!res.ok) {
         push(translateApiError(te, json.error, t("submitFailed")), "error");
@@ -158,6 +233,7 @@ export function KycDocumentUploader({
       setEditing(false);
       push(t("submittedToast"), "success");
       await load();
+      router.refresh();
       onSubmitted?.();
     } finally {
       setSubmitting(false);
@@ -188,6 +264,13 @@ export function KycDocumentUploader({
           {t("currentStatus")}: {statusLabel}
           {data.kycNote ? ` — ${data.kycNote}` : ""}
         </p>
+        {data.kycStatus === "REJECTED" ? (
+          <p className="mt-2 rounded-md bg-error-container px-2.5 py-2 text-[11px] text-destructive">
+            {data.kycNote
+              ? t("rejectedReason", { reason: data.kycNote })
+              : t("rejected")}
+          </p>
+        ) : null}
         {waitingOnAdmin && !editing ? (
           <p className="mt-2 rounded-md bg-card px-2.5 py-2 text-[11px] text-foreground">
             {t("waitingReview")}
@@ -228,6 +311,28 @@ export function KycDocumentUploader({
                   <p className="mt-0.5 text-[11px] text-muted-foreground">
                     {hint}
                   </p>
+                  {req.type === "CARRIER_INSURANCE" && canEditFiles ? (
+                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                      <label className="text-[11px] font-medium text-foreground">
+                        {t("insuranceStart")}
+                        <input
+                          type="date"
+                          value={insuranceStart}
+                          onChange={(e) => setInsuranceStart(e.target.value)}
+                          className="mt-1 flex h-9 w-full rounded-[8px] border border-outline bg-white px-2 text-xs"
+                        />
+                      </label>
+                      <label className="text-[11px] font-medium text-foreground">
+                        {t("insuranceExpiry")}
+                        <input
+                          type="date"
+                          value={insuranceExpiry}
+                          onChange={(e) => setInsuranceExpiry(e.target.value)}
+                          className="mt-1 flex h-9 w-full rounded-[8px] border border-outline bg-white px-2 text-xs"
+                        />
+                      </label>
+                    </div>
+                  ) : null}
                   {pending ? (
                     <p className="mt-1 inline-flex flex-wrap items-center gap-1 text-[11px] font-medium text-[#556500]">
                       <CheckCircle2 className="size-3.5 shrink-0" />
@@ -278,6 +383,19 @@ export function KycDocumentUploader({
         })}
       </ul>
 
+      {data.needsRefrigeratedConsent ? (
+        <label className="flex items-start gap-2 rounded-lg border border-border bg-card p-3 text-xs text-foreground">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={consent}
+            disabled={!canEditFiles || Boolean(data.refrigeratedConsentAt)}
+            onChange={(e) => setConsent(e.target.checked)}
+          />
+          <span>{t("refrigeratedConsent")}</span>
+        </label>
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-2">
         {waitingOnAdmin && !editing && !approved ? (
           <Button
@@ -309,7 +427,21 @@ export function KycDocumentUploader({
         ) : waitingOnAdmin && !editing ? (
           <p className="text-xs text-muted-foreground">{t("waitingReview")}</p>
         ) : !canSubmit ? (
-          <p className="text-xs text-muted-foreground">{t("needRequired")}</p>
+          <p className="text-xs text-muted-foreground">
+            {!insuranceDatesReady
+              ? t("needInsuranceDates")
+              : data.needsInsuranceDates &&
+                  latestByType.has("CARRIER_INSURANCE") &&
+                  !staged.CARRIER_INSURANCE &&
+                  (latestByType.get("CARRIER_INSURANCE")?.startsAt?.slice(0, 10) !==
+                    insuranceStart ||
+                    latestByType.get("CARRIER_INSURANCE")?.expiresAt?.slice(0, 10) !==
+                      insuranceExpiry)
+                ? t("insuranceReplaceForDates")
+                : !consentReady
+                  ? t("needConsent")
+                  : t("needRequired")}
+          </p>
         ) : Object.keys(staged).length > 0 ? (
           <p className="text-xs text-muted-foreground">
             {t("queuedCount", { count: Object.keys(staged).length })}

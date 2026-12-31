@@ -86,6 +86,7 @@ export async function POST(request: Request) {
         hasTailLift: Boolean(body.hasTailLift),
         hasCurtainSide: Boolean(body.hasCurtainSide),
         adrCapable: Boolean(body.adrCapable),
+        refrigerated: Boolean(body.refrigerated),
         status: (body.status as VehicleStatus) || "ACTIVE",
       },
     });

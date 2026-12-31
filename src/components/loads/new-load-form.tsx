@@ -79,6 +79,13 @@ export function NewLoadForm() {
   const [palletCount, setPalletCount] = useState(33);
   const [stackable, setStackable] = useState(false);
   const [hazardous, setHazardous] = useState(false);
+  const [hazardousDescription, setHazardousDescription] = useState("");
+  const [lengthCm, setLengthCm] = useState(120);
+  const [widthCm, setWidthCm] = useState(80);
+  const [heightCm, setHeightCm] = useState(100);
+  const [forkliftRequired, setForkliftRequired] = useState(false);
+  const [refrigerated, setRefrigerated] = useState(false);
+  const [tempReportRequired, setTempReportRequired] = useState(true);
   const [tempControl, setTempControl] = useState("AMBIENT");
   const [bodyType, setBodyType] = useState<string>("CURTAINSIDER");
   const [mode, setMode] = useState<"FTL" | "LTL">("FTL");
@@ -132,6 +139,14 @@ export function NewLoadForm() {
       setError(t("needDates"));
       return;
     }
+    if (publish && (lengthCm <= 0 || widthCm <= 0 || heightCm <= 0)) {
+      setError(t("needDimensions"));
+      return;
+    }
+    if (publish && hazardous && !hazardousDescription.trim()) {
+      setError(t("needDangerousGoods"));
+      return;
+    }
     setLoading(publish ? "publish" : "draft");
 
     const origin = {
@@ -153,7 +168,7 @@ export function NewLoadForm() {
     const notesParts = [
       `bodyType=${bodyType}`,
       `mode=${mode}`,
-      tempControl !== "AMBIENT" ? `temp=${tempControl}` : null,
+      refrigerated || tempControl !== "AMBIENT" ? `temp=${tempControl}` : null,
       tailLift ? "tailLift=1" : null,
     ].filter(Boolean);
 
@@ -182,9 +197,19 @@ export function NewLoadForm() {
       cargoDescription: commodity.trim() || ts("generalCargo"),
       weightKg,
       palletCount,
+      lengthCm,
+      widthCm,
+      heightCm,
       stackable,
       hazardous,
-      temperatureControl: tempControl !== "AMBIENT",
+      hazardousDescription: hazardous ? hazardousDescription.trim() : null,
+      forkliftRequired,
+      refrigerated: refrigerated || tempControl !== "AMBIENT" || bodyType === "FRIGO",
+      temperatureMode: tempControl,
+      temperatureControl: refrigerated || tempControl !== "AMBIENT" || bodyType === "FRIGO",
+      temperatureReportRequired:
+        (refrigerated || tempControl !== "AMBIENT" || bodyType === "FRIGO") &&
+        tempReportRequired,
       loadingHelpNeeded: loadingHelp || tailLift,
       requiredVehicleClass: vehicle,
       suggestedBudgetEur: targetRate,
@@ -479,6 +504,33 @@ export function NewLoadForm() {
                 </div>
               </div>
 
+              <div className="grid grid-cols-3 gap-3 md:col-span-12">
+                {(
+                  [
+                    ["lengthCm", lengthCm, setLengthCm, t("lengthCm")],
+                    ["widthCm", widthCm, setWidthCm, t("widthCm")],
+                    ["heightCm", heightCm, setHeightCm, t("heightCm")],
+                  ] as const
+                ).map(([key, value, setter, label]) => (
+                  <div key={key} className="flex flex-col gap-1.5">
+                    <label className="text-[11px] text-muted-foreground">{label}</label>
+                    <div className="relative flex items-center">
+                      <input
+                        required
+                        type="number"
+                        min={1}
+                        value={value}
+                        onChange={(e) => setter(Number(e.target.value) || 0)}
+                        className="h-10 w-full rounded-lg bg-card px-3 font-mono text-base font-bold shadow-sm outline-none ring-1 ring-border focus:ring-2 focus:ring-primary"
+                      />
+                      <span className="absolute right-3 font-mono text-[11px] text-muted-foreground">
+                        cm
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
               <div className="flex flex-col gap-1.5 md:col-span-6">
                 <label className="text-[11px] text-muted-foreground">
                   {t("palletsLabel")}
@@ -559,7 +611,14 @@ export function NewLoadForm() {
                   </div>
                   <select
                     value={tempControl}
-                    onChange={(e) => setTempControl(e.target.value)}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setTempControl(next);
+                      if (next !== "AMBIENT") {
+                        setRefrigerated(true);
+                        setTempReportRequired(true);
+                      }
+                    }}
                     className="h-8 rounded bg-card px-2 text-[11px] shadow-sm outline-none"
                   >
                     <option value="AMBIENT">{t("ambient")}</option>
@@ -569,6 +628,83 @@ export function NewLoadForm() {
                   </select>
                 </div>
               </div>
+
+              {hazardous ? (
+                <div className="flex flex-col gap-1.5 md:col-span-12">
+                  <label className="text-[11px] text-muted-foreground">
+                    {t("dangerousGoodsWhat")}
+                  </label>
+                  <textarea
+                    required
+                    value={hazardousDescription}
+                    onChange={(e) => setHazardousDescription(e.target.value)}
+                    rows={3}
+                    className="w-full rounded-lg bg-card px-3 py-2 text-sm shadow-sm outline-none ring-1 ring-border focus:ring-2 focus:ring-primary"
+                    placeholder={t("dangerousGoodsPlaceholder")}
+                  />
+                </div>
+              ) : null}
+
+              <label className="flex cursor-pointer items-center gap-2 text-sm md:col-span-12">
+                <input
+                  type="checkbox"
+                  checked={forkliftRequired}
+                  onChange={(e) => setForkliftRequired(e.target.checked)}
+                  className="size-4 rounded accent-[var(--brand-dark)]"
+                />
+                {t("forkliftRequired")}
+              </label>
+
+              <div className="flex items-center justify-between rounded-lg bg-surface-low p-2 md:col-span-12">
+                <div>
+                  <p className="text-sm font-semibold">{t("refrigeratedLoad")}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {t("refrigeratedLoadHint")}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={refrigerated || tempControl !== "AMBIENT" || bodyType === "FRIGO"}
+                  onClick={() => {
+                    const next = !(refrigerated || tempControl !== "AMBIENT" || bodyType === "FRIGO");
+                    setRefrigerated(next);
+                    if (next) setTempReportRequired(true);
+                    if (!next) setTempControl("AMBIENT");
+                  }}
+                  className={cn(
+                    "relative h-6 w-11 rounded-full transition-colors",
+                    refrigerated || tempControl !== "AMBIENT" || bodyType === "FRIGO"
+                      ? "bg-primary"
+                      : "bg-outline",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "absolute top-0.5 left-0.5 size-5 rounded-full bg-white transition-transform",
+                      (refrigerated || tempControl !== "AMBIENT" || bodyType === "FRIGO") &&
+                        "translate-x-5",
+                    )}
+                  />
+                </button>
+              </div>
+
+              {refrigerated || tempControl !== "AMBIENT" || bodyType === "FRIGO" ? (
+                <label className="flex cursor-pointer items-start gap-2 text-sm md:col-span-12">
+                  <input
+                    type="checkbox"
+                    checked={tempReportRequired}
+                    onChange={(e) => setTempReportRequired(e.target.checked)}
+                    className="mt-0.5 size-4 rounded accent-[var(--brand-dark)]"
+                  />
+                  <span>
+                    {t("tempReportRequired")}
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      {t("tempReportRequiredHint")}
+                    </span>
+                  </span>
+                </label>
+              ) : null}
             </div>
           </section>
 
@@ -627,7 +763,13 @@ export function NewLoadForm() {
                     name="bodyType"
                     value={b.value}
                     checked={bodyType === b.value}
-                    onChange={() => setBodyType(b.value)}
+                    onChange={() => {
+                      setBodyType(b.value);
+                      if (b.value === "FRIGO") {
+                        setRefrigerated(true);
+                        setTempReportRequired(true);
+                      }
+                    }}
                     className="size-4 accent-[var(--brand-dark)]"
                   />
                   <div className="flex flex-col">
@@ -792,11 +934,18 @@ export function NewLoadForm() {
                 <span className="text-muted-foreground">{t("vehicle")}</span>
                 <span className="font-semibold">{trailerLabel}</span>
               </div>
+              <div className="flex items-center justify-between border-b border-surface-container py-1">
+                <span className="text-muted-foreground">{t("dimensions")}</span>
+                <span className="font-mono font-semibold">
+                  {lengthCm} × {widthCm} × {heightCm} cm
+                </span>
+              </div>
               <div className="flex items-center justify-between py-1">
                 <span className="text-muted-foreground">{t("temperature")}</span>
                 <span className="font-semibold text-success">
                   {tempLabel}
                   {hazardous ? ` · ${t("adr")}` : ` · ${t("nonHazardous")}`}
+                  {forkliftRequired ? ` · ${t("forkliftShort")}` : ""}
                 </span>
               </div>
             </div>

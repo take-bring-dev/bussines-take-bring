@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LOCALES, LOCALE_LABELS, type AppLocale } from "@/i18n/config";
+import { canonicalizeAuthPath } from "@/i18n/paths";
 import { saveLocale } from "@/lib/language-client";
 import { cn } from "@/lib/utils";
 
@@ -25,6 +26,10 @@ export function LanguageSwitcher({
     try {
       await saveLocale(next);
       onSaved?.(next);
+      const canonical = canonicalizeAuthPath(window.location.pathname);
+      if (canonical.pathname !== window.location.pathname) {
+        router.replace(`${canonical.pathname}${window.location.search}`);
+      }
       router.refresh();
     } catch {
       setError(t("languageSaveFailed"));

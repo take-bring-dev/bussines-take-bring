@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import type { VehicleClass } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireRoles } from "@/lib/auth/session";
+import {
+  parsePositiveInt,
+  parseTemperatureMode,
+} from "@/lib/load-cargo";
 import { notifyAdmins } from "@/lib/notify";
+import { carrierHasRefrigeratedVehicle } from "@/lib/refrigerated";
 
 const VEHICLE_MAP: Record<string, VehicleClass> = {
   car: "CAR",
@@ -47,6 +52,7 @@ export async function GET() {
     const loads = await prisma.load.findMany({
       where: { shipperId: auth.user.id },
       orderBy: { createdAt: "desc" },
+      omit: { temperatureReportBytes: true },
       include: {
         applications: {
           where: { status: "ACCEPTED" },
@@ -64,6 +70,7 @@ export async function GET() {
   if (auth.user.role === "SUPER_ADMIN") {
     const loads = await prisma.load.findMany({
       orderBy: { createdAt: "desc" },
+      omit: { temperatureReportBytes: true },
       include: {
         shipper: { select: { email: true, name: true } },
         _count: { select: { applications: true } },
@@ -79,8 +86,12 @@ export async function GET() {
   }
 
   // Carriers / individuals see open board — no shipper identity, streets, or target rate
+  const canSeeRefrigerated = await carrierHasRefrigeratedVehicle(auth.user);
   const loads = await prisma.load.findMany({
-    where: { status: { in: ["PUBLISHED", "RECEIVING_OFFERS"] } },
+    where: {
+      status: { in: ["PUBLISHED", "RECEIVING_OFFERS"] },
+      ...(canSeeRefrigerated ? {} : { refrigerated: false }),
+    },
     orderBy: { publishedAt: "desc" },
     select: {
       id: true,
@@ -99,7 +110,14 @@ export async function GET() {
       cargoDescription: true,
       weightKg: true,
       palletCount: true,
+      lengthCm: true,
+      widthCm: true,
+      heightCm: true,
       hazardous: true,
+      hazardousDescription: true,
+      forkliftRequired: true,
+      refrigerated: true,
+      temperatureReportRequired: true,
       requiredVehicleClass: true,
       publishedAt: true,
       createdAt: true,
@@ -155,6 +173,34 @@ export async function POST(request: Request) {
       );
     }
 
+    const lengthCm = parsePositiveInt(body.lengthCm);
+    const widthCm = parsePositiveInt(body.widthCm);
+    const heightCm = parsePositiveInt(body.heightCm);
+    if (submit && (lengthCm == null || widthCm == null || heightCm == null)) {
+      return NextResponse.json(
+        { error: "Enter load length, width, and height in cm." },
+        { status: 400 },
+      );
+    }
+
+    const hazardous = Boolean(body.hazardous);
+    const hazardousDescription = body.hazardousDescription?.trim() || null;
+    if (submit && hazardous && !hazardousDescription) {
+      return NextResponse.json(
+        { error: "Describe the dangerous goods." },
+        { status: 400 },
+      );
+    }
+
+    const temperatureMode = parseTemperatureMode(body.temperatureMode);
+    const refrigerated =
+      Boolean(body.refrigerated) ||
+      Boolean(body.temperatureControl) ||
+      temperatureMode !== "AMBIENT";
+    const temperatureReportRequired = refrigerated
+      ? body.temperatureReportRequired !== false
+      : false;
+
     const load = await prisma.$transaction(
       async (tx) => {
         const created = await tx.load.create({
@@ -205,9 +251,17 @@ export async function POST(request: Request) {
             weightKg: Number(body.weightKg) || 100,
             palletCount:
               body.palletCount != null ? Number(body.palletCount) : null,
+            lengthCm,
+            widthCm,
+            heightCm,
             stackable: Boolean(body.stackable),
-            hazardous: Boolean(body.hazardous),
-            temperatureControl: Boolean(body.temperatureControl),
+            hazardous,
+            hazardousDescription: hazardous ? hazardousDescription : null,
+            forkliftRequired: Boolean(body.forkliftRequired),
+            temperatureControl: refrigerated,
+            temperatureMode: refrigerated ? temperatureMode : "AMBIENT",
+            refrigerated,
+            temperatureReportRequired,
             loadingHelpNeeded: Boolean(body.loadingHelpNeeded),
             requiredVehicleClass: parseVehicle(body.requiredVehicleClass),
             suggestedBudgetEur: budget,

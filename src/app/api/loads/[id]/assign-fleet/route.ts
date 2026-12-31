@@ -38,7 +38,7 @@ export async function POST(
     },
     include: {
       load: {
-        select: { pickupCity: true, deliveryCity: true },
+        select: { pickupCity: true, deliveryCity: true, refrigerated: true },
       },
     },
   });
@@ -67,6 +67,19 @@ export async function POST(
     if (!vehicle) {
       return NextResponse.json({ error: "Invalid vehicle." }, { status: 400 });
     }
+    if (application.load.refrigerated && !vehicle.refrigerated) {
+      return NextResponse.json(
+        { error: "Assign a refrigerated truck for this load." },
+        { status: 400 },
+      );
+    }
+  }
+
+  if (application.load.refrigerated && !vehicleId) {
+    return NextResponse.json(
+      { error: "Assign a refrigerated truck for this load." },
+      { status: 400 },
+    );
   }
 
   const updated = await prisma.loadApplication.update({

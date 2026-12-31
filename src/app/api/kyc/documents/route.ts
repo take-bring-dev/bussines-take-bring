@@ -3,6 +3,12 @@ import type { DocumentType } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth/session";
 import { kycRequirementsForRole } from "@/lib/kyc";
+import {
+  insuranceDateError,
+  parseDateOnly,
+  roleNeedsInsuranceDates,
+  roleNeedsRefrigeratedConsent,
+} from "@/lib/kyc-rules";
 
 const ALLOWED_MIME = new Set([
   "application/pdf",
@@ -36,7 +42,11 @@ export async function GET() {
   const [profile, documents] = await Promise.all([
     prisma.profile.findUnique({
       where: { userId: auth.user.id },
-      select: { kycStatus: true, kycNote: true },
+      select: {
+        kycStatus: true,
+        kycNote: true,
+        refrigeratedConsentAt: true,
+      },
     }),
     prisma.document.findMany({
       where: { userId: auth.user.id },
@@ -47,6 +57,7 @@ export async function GET() {
         fileName: true,
         mimeType: true,
         sizeBytes: true,
+        startsAt: true,
         expiresAt: true,
         status: true,
         createdAt: true,
@@ -61,8 +72,12 @@ export async function GET() {
     .map((r) => r.type);
 
   return NextResponse.json({
+    role: auth.user.role,
     kycStatus: profile?.kycStatus ?? "DRAFT",
     kycNote: profile?.kycNote ?? null,
+    refrigeratedConsentAt: profile?.refrigeratedConsentAt ?? null,
+    needsRefrigeratedConsent: roleNeedsRefrigeratedConsent(auth.user.role),
+    needsInsuranceDates: roleNeedsInsuranceDates(auth.user.role),
     requirements,
     documents,
     missingRequired,
@@ -82,6 +97,7 @@ export async function POST(request: Request) {
 
   const form = await request.formData();
   const type = String(form.get("type") || "");
+  const startsRaw = form.get("startsAt");
   const expiresRaw = form.get("expiresAt");
   const file = form.get("file");
 
@@ -101,11 +117,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "File too large (max 5 MB)." }, { status: 400 });
   }
 
+  const startsAt = parseDateOnly(startsRaw);
+  const expiresAt = parseDateOnly(expiresRaw);
+  if (type === "CARRIER_INSURANCE") {
+    const dateError = insuranceDateError(startsAt, expiresAt);
+    if (dateError) {
+      return NextResponse.json({ error: dateError }, { status: 400 });
+    }
+  }
+
   const buffer = Buffer.from(await file.arrayBuffer());
-  const expiresAt =
-    typeof expiresRaw === "string" && expiresRaw
-      ? new Date(expiresRaw)
-      : null;
 
   const doc = await prisma.document.create({
     data: {
@@ -116,8 +137,13 @@ export async function POST(request: Request) {
       content: buffer,
       mimeType: file.type,
       sizeBytes: file.size,
+      startsAt: type === "CARRIER_INSURANCE" ? startsAt : null,
       expiresAt:
-        expiresAt && !Number.isNaN(expiresAt.getTime()) ? expiresAt : null,
+        type === "CARRIER_INSURANCE"
+          ? expiresAt
+          : expiresAt && !Number.isNaN(expiresAt.getTime())
+            ? expiresAt
+            : null,
       status: "PENDING",
     },
     select: {
@@ -126,24 +152,30 @@ export async function POST(request: Request) {
       fileName: true,
       mimeType: true,
       sizeBytes: true,
+      startsAt: true,
       expiresAt: true,
       status: true,
       createdAt: true,
     },
   });
 
-  // Store only — never notify admin or mark SUBMITTED here.
+  if (type === "CARRIER_INSURANCE" && expiresAt) {
+    if (auth.user.role === "CARRIER_INDIVIDUAL") {
+      await prisma.carrierIndividualProfile.updateMany({
+        where: { userId: auth.user.id },
+        data: { insuranceExpiry: expiresAt },
+      });
+    }
+    if (auth.user.role === "CARRIER_COMPANY_ADMIN") {
+      await prisma.carrierCompanyProfile.updateMany({
+        where: { adminUserId: auth.user.id },
+        data: { insuranceExpiry: expiresAt },
+      });
+    }
+  }
+
+  // Keep the rejection reason visible until the user sends documents again.
   // User must call POST /api/kyc/submit after all required docs are ready.
-  await prisma.profile.updateMany({
-    where: {
-      userId: auth.user.id,
-      kycStatus: "REJECTED",
-    },
-    data: {
-      kycStatus: "DRAFT",
-      kycNote: null,
-    },
-  });
 
   return NextResponse.json({ ok: true, document: doc }, { status: 201 });
 }

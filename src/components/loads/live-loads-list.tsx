@@ -21,6 +21,7 @@ type LoadRow = {
   weightKg: number;
   status: string;
   requiredVehicleClass: string;
+  refrigerated?: boolean;
   pickupWindowStart: string;
   pickupWindowEnd: string;
   _count?: { applications: number };
@@ -153,7 +154,7 @@ export function LiveLoadsList({ mode }: { mode: Mode }) {
                       })}
                     </p>
                   </div>
-                  <ApplyButton loadId={l.id} />
+                  <ApplyButton loadId={l.id} refrigerated={Boolean(l.refrigerated)} />
                 </div>
               )}
             </article>

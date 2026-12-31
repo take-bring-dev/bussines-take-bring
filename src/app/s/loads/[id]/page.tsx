@@ -19,6 +19,10 @@ import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth/session";
 import { formatMoney, formatWindow } from "@/lib/format";
 import { labelIfPresent } from "@/lib/i18n-labels";
+import {
+  cargoExtraRows,
+  TemperatureReportFileLink,
+} from "@/components/loads/load-cargo-extra";
 
 function initials(name: string) {
   return (
@@ -49,6 +53,7 @@ export default async function ShipperLoadDetailPage({
 
   const load = await prisma.load.findUnique({
     where: { id },
+    omit: { temperatureReportBytes: true },
     include: {
       escrow: true,
       applications: {
@@ -425,17 +430,34 @@ export default async function ShipperLoadDetailPage({
                   t("hazardousAdr"),
                   load.hazardous ? t("adrYes") : t("adrNo"),
                 ],
-                [
-                  t("temperature"),
-                  load.temperatureControl ? t("tempControlled") : t("tempAmbient"),
-                ],
+                ...cargoExtraRows(load, {
+                  dimensions: t("dimensions"),
+                  dangerousGoods: t("dangerousGoodsWhat"),
+                  forklift: t("forkliftRequired"),
+                  refrigerated: t("refrigeratedLoad"),
+                  tempReportRequired: t("tempReportRequired"),
+                  temperatureMode: t("temperature"),
+                  deliveryTemp: t("deliveryTemp"),
+                  temperatureLogs: t("temperatureLogs"),
+                  yes: t("adrYes"),
+                  no: t("adrNo"),
+                  dash: tc("dash"),
+                  modeLabel: (mode) =>
+                    mode === "CHILLED"
+                      ? t("tempChilled")
+                      : mode === "FROZEN"
+                        ? t("tempFrozen")
+                        : mode === "CONTROLLED"
+                          ? t("tempControlled")
+                          : t("tempAmbient"),
+                }),
                 [
                   t("yourTarget"),
                   target != null ? formatMoney(target, "EUR", locale) : tc("dash"),
                 ],
-              ].map(([label, value]) => (
+              ].map(([label, value], index) => (
                 <div
-                  key={label}
+                  key={`${index}-${label}`}
                   className="flex items-center justify-between gap-3 border-b border-surface-low py-1 last:border-0"
                 >
                   <span>{label}:</span>
@@ -445,6 +467,11 @@ export default async function ShipperLoadDetailPage({
                 </div>
               ))}
             </div>
+            <TemperatureReportFileLink
+              loadId={load.id}
+              fileName={load.temperatureReportFileName}
+              label={t("tempReportFile")}
+            />
           </div>
 
           <div className="rounded-lg border border-border bg-card p-4 text-sm shadow-sm">

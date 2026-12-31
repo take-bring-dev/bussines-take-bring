@@ -10,6 +10,10 @@ import {
 } from "@/components/loads/admin-load-actions";
 import { DriverLiveMap } from "@/components/location/driver-live-map";
 import { prisma } from "@/lib/db";
+import {
+  cargoExtraRows,
+  TemperatureReportFileLink,
+} from "@/components/loads/load-cargo-extra";
 import { getSessionUser } from "@/lib/auth/session";
 import {
   formatMoney,
@@ -38,6 +42,7 @@ export default async function AdminLoadDetailPage({
 
   const load = await prisma.load.findUnique({
     where: { id },
+    omit: { temperatureReportBytes: true },
     include: {
       shipper: { select: { id: true, email: true, name: true } },
       applications: {
@@ -228,7 +233,38 @@ export default async function AdminLoadDetailPage({
                 <dt className="text-muted-foreground">{t("vehicle")}</dt>
                 <dd className="font-medium">{vehicleLabel}</dd>
               </div>
+              {cargoExtraRows(load, {
+                dimensions: t("dimensions"),
+                dangerousGoods: t("dangerousGoodsWhat"),
+                forklift: t("forkliftRequired"),
+                refrigerated: t("refrigeratedLoad"),
+                tempReportRequired: t("tempReportRequired"),
+                temperatureMode: t("temperature"),
+                deliveryTemp: t("deliveryTemp"),
+                temperatureLogs: t("temperatureLogs"),
+                yes: tc("yes"),
+                no: tc("no"),
+                dash: "—",
+                modeLabel: (mode) =>
+                  mode === "CHILLED"
+                    ? t("tempChilled")
+                    : mode === "FROZEN"
+                      ? t("tempFrozen")
+                      : mode === "CONTROLLED"
+                        ? t("tempControlled")
+                        : t("tempAmbient"),
+              }).map(([label, value], index) => (
+                <div key={`${index}-${label}`} className="flex justify-between gap-2">
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="max-w-[60%] text-right font-medium">{value}</dd>
+                </div>
+              ))}
             </dl>
+            <TemperatureReportFileLink
+              loadId={load.id}
+              fileName={load.temperatureReportFileName}
+              label={t("tempReportFile")}
+            />
           </article>
 
           <article className="rounded-lg bg-card p-4 shadow-sm">

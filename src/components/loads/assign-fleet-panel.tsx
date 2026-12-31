@@ -32,10 +32,12 @@ export function AssignFleetPanel({
   loadId,
   initialVehicleId,
   initialDriverId,
+  refrigerated = false,
 }: {
   loadId: string;
   initialVehicleId?: string | null;
   initialDriverId?: string | null;
+  refrigerated?: boolean;
 }) {
   const router = useRouter();
   const { push } = useToast();
@@ -43,7 +45,7 @@ export function AssignFleetPanel({
   const tc = useTranslations("common");
   const te = useTranslations("apiErrors");
   const [vehicles, setVehicles] = useState<
-    { id: string; label: string; plateNumber: string }[]
+    { id: string; label: string; plateNumber: string; refrigerated?: boolean }[]
   >([]);
   const [drivers, setDrivers] = useState<RankedDriver[]>([]);
   const [vehicleId, setVehicleId] = useState(initialVehicleId || "");
@@ -82,7 +84,11 @@ export function AssignFleetPanel({
         ]);
         if (vRes.ok) {
           const j = await vRes.json();
-          setVehicles(j.vehicles || []);
+          setVehicles(
+            (j.vehicles || []).filter((v: { refrigerated?: boolean }) =>
+              refrigerated ? Boolean(v.refrigerated) : true,
+            ),
+          );
         }
         if (dRes.ok) {
           const j = await dRes.json();
@@ -117,7 +123,7 @@ export function AssignFleetPanel({
         setLoadingDrivers(false);
       }
     })();
-  }, [loadId]);
+  }, [loadId, refrigerated]);
 
   const grouped = useMemo(() => {
     return BUCKET_ORDER.map((bucket) => ({

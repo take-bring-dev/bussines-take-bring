@@ -41,6 +41,7 @@ export default async function AdminLoadsPage({
     where: statusFilter ? { status: statusFilter as never } : undefined,
     orderBy: { createdAt: "desc" },
     take: 100,
+    omit: { temperatureReportBytes: true },
     include: {
       shipper: { select: { email: true, name: true } },
       _count: { select: { applications: true } },

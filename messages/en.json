@@ -343,7 +343,7 @@
     "application_accepted_driver_title": "You have a new job",
     "application_accepted_driver_body": "{route} was assigned to your company. Prepare for pickup.",
     "application_rejected_title": "Offer not selected",
-    "application_rejected_body": "Another carrier was chosen for this load.",
+    "application_rejected_body": "Another carrier was chosen for {route}.",
     "application_rejected_admin_title": "Offer not selected",
     "application_rejected_admin_body": "This offer was not selected by Take & Bring.",
     "load_awarded_title": "A carrier was assigned",
@@ -432,6 +432,20 @@
     "gpsTokenFailed": "Could not create the GPS link.",
     "nothingToUpdate": "Nothing to update.",
     "languageInvalid": "Choose English, German, or Romanian.",
-    "notApplicable": "This action is not available."
+    "notApplicable": "This action is not available.",
+    "kycRejectReason": "Write why the documents are rejected.",
+    "insuranceDatesRequired": "Enter the insurance start date and expiry date.",
+    "insuranceDateOrder": "Insurance expiry must be after the start date.",
+    "insuranceExpired": "This insurance policy has already expired.",
+    "refrigeratedConsentRequired": "Accept the refrigerated transport notice before sending documents.",
+    "kycNotRejected": "This account is not rejected.",
+    "needDimensions": "Enter load length, width, and height in cm.",
+    "needDangerousGoods": "Describe the dangerous goods.",
+    "needRefrigeratedVehicle": "This refrigerated load needs a refrigerated vehicle.",
+    "needRefrigeratedTruck": "Assign a refrigerated truck for this load.",
+    "needRefrigeratedPickup": "Assign a refrigerated truck before pickup.",
+    "needTempReportApi": "Submit the temperature report before marking delivered.",
+    "needDeliveryTemp": "Enter the delivery temperature in °C.",
+    "tempReportDuringJob": "Temperature report can be submitted during the job."
   }
 }

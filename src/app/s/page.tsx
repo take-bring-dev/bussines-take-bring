@@ -64,6 +64,7 @@ export default async function ShipperHomePage() {
       },
       orderBy: { createdAt: "desc" },
       take: 7,
+      omit: { temperatureReportBytes: true },
       include: {
         applications: {
           where: { status: "ACCEPTED" },

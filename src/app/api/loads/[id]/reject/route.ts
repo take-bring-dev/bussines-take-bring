@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRoles } from "@/lib/auth/session";
-import { notifyUser } from "@/lib/notify";
+import { notifyDriverById, notifyUser } from "@/lib/notify";
 
 export async function POST(
   request: Request,
@@ -61,6 +61,18 @@ export async function POST(
     payload: { loadId, applicationId },
     href: `/c/loads/${loadId}`,
   });
+
+  if (app.driverId) {
+    await notifyDriverById(app.driverId, {
+      type: "application.rejected",
+      title: "Offer not selected",
+      body: "This offer was not selected by Take & Bring.",
+      titleKey: "application_rejected_admin_title",
+      bodyKey: "application_rejected_admin_body",
+      payload: { loadId, applicationId },
+      href: `/c/loads/${loadId}`,
+    });
+  }
 
   return NextResponse.json({ ok: true });
 }

@@ -21,6 +21,8 @@ import { prisma } from "@/lib/db";
 import { getCompanyForAdmin, getDriverForUser } from "@/lib/fleet";
 import { formatMoney, formatWindow, localeTag } from "@/lib/format";
 import { labelIfPresent } from "@/lib/i18n-labels";
+import { cargoExtraRows, TemperatureReportFileLink } from "@/components/loads/load-cargo-extra";
+import { carrierHasRefrigeratedVehicle } from "@/lib/refrigerated";
 import { cn } from "@/lib/utils";
 
 const CARRIER_ROLES = [
@@ -61,8 +63,20 @@ const LOAD_SELECT = {
   cargoDescription: true,
   weightKg: true,
   palletCount: true,
+  lengthCm: true,
+  widthCm: true,
+  heightCm: true,
   hazardous: true,
+  hazardousDescription: true,
+  forkliftRequired: true,
   temperatureControl: true,
+  temperatureMode: true,
+  refrigerated: true,
+  temperatureReportRequired: true,
+  deliveryTempC: true,
+  temperatureLogs: true,
+  temperatureReportFileName: true,
+  temperatureReportAt: true,
   requiredVehicleClass: true,
 } as const;
 
@@ -168,6 +182,9 @@ export default async function CarrierBidDetailPage({
 
   if (!bid && !onOpenBoard) notFound();
   if (!bid && isDriver) notFound();
+  if (!bid && load.refrigerated && !(await carrierHasRefrigeratedVehicle(user))) {
+    notFound();
+  }
 
   const ref = load.reference || `TB-${load.id.slice(0, 8).toUpperCase()}`;
   const routeLabel = `${load.pickupCity} → ${load.deliveryCity}`;
@@ -181,10 +198,27 @@ export default async function CarrierBidDetailPage({
     [t("pallets"), load.palletCount != null ? `${load.palletCount}` : "—"],
     [t("vehicleClass"), vehicleLabel(load.requiredVehicleClass)],
     [t("hazardousAdr"), load.hazardous ? tc("yes") : tc("no")],
-    [
-      t("temperature"),
-      load.temperatureControl ? t("tempControlled") : t("tempAmbient"),
-    ],
+    ...cargoExtraRows(load, {
+      dimensions: t("dimensions"),
+      dangerousGoods: t("dangerousGoodsWhat"),
+      forklift: t("forkliftRequired"),
+      refrigerated: t("refrigeratedCargo"),
+      tempReportRequired: t("tempReportRequired"),
+      temperatureMode: t("temperature"),
+      deliveryTemp: t("deliveryTemp"),
+      temperatureLogs: t("temperatureLogs"),
+      yes: tc("yes"),
+      no: tc("no"),
+      dash: "—",
+      modeLabel: (mode) =>
+        mode === "CHILLED"
+          ? t("tempChilled")
+          : mode === "FROZEN"
+            ? t("tempFrozen")
+            : mode === "CONTROLLED"
+              ? t("tempControlled")
+              : t("tempAmbient"),
+    }),
   ];
 
   if (!bid) {
@@ -241,6 +275,7 @@ export default async function CarrierBidDetailPage({
                   routeLabel={routeLabel}
                   loadRef={ref}
                   bidderKind="carrier"
+                  refrigerated={load.refrigerated}
                 />
               </div>
             </div>
@@ -323,9 +358,9 @@ export default async function CarrierBidDetailPage({
                 </h3>
               </div>
               <div className="space-y-2 text-xs text-muted-foreground">
-                {cargoRows.map(([label, value]) => (
+                {cargoRows.map(([label, value], index) => (
                   <div
-                    key={label}
+                    key={`${index}-${label}`}
                     className="flex items-center justify-between gap-3 border-b border-surface-low py-1 last:border-0"
                   >
                     <span>{label}</span>
@@ -335,6 +370,11 @@ export default async function CarrierBidDetailPage({
                   </div>
                 ))}
               </div>
+              <TemperatureReportFileLink
+                loadId={load.id}
+                fileName={load.temperatureReportFileName}
+                label={t("tempReportFile")}
+              />
             </div>
           </div>
         </div>
@@ -512,6 +552,7 @@ export default async function CarrierBidDetailPage({
                     loadId={load.id}
                     initialVehicleId={bid.vehicle?.id}
                     initialDriverId={bid.driver?.id}
+                    refrigerated={load.refrigerated}
                   />
                 ) : null}
                 {showLiveMap && trackerUserId ? (
@@ -525,6 +566,9 @@ export default async function CarrierBidDetailPage({
                   loadId={load.id}
                   loadStatus={load.status}
                   bidAccepted
+                  refrigerated={load.refrigerated}
+                  temperatureReportRequired={load.temperatureReportRequired}
+                  temperatureReportAt={load.temperatureReportAt}
                 />
                 <RequestPaymentButton
                   loadId={load.id}
@@ -657,9 +701,9 @@ export default async function CarrierBidDetailPage({
               </h3>
             </div>
             <div className="space-y-2 text-xs text-muted-foreground">
-              {cargoRows.map(([label, value]) => (
+              {cargoRows.map(([label, value], index) => (
                 <div
-                  key={label}
+                  key={`${index}-${label}`}
                   className="flex items-center justify-between gap-3 border-b border-surface-low py-1 last:border-0"
                 >
                   <span>{label}</span>
@@ -669,6 +713,11 @@ export default async function CarrierBidDetailPage({
                 </div>
               ))}
             </div>
+            <TemperatureReportFileLink
+              loadId={load.id}
+              fileName={load.temperatureReportFileName}
+              label={t("tempReportFile")}
+            />
           </div>
         </div>
       </div>

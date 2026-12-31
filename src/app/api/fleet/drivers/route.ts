@@ -9,6 +9,7 @@ import {
   generateIngestToken,
 } from "@/lib/location-ingest";
 import { notifyUser } from "@/lib/notify";
+import { sendDriverInviteEmail } from "@/lib/mail";
 
 export async function GET() {
   const auth = await requireRoles("CARRIER_COMPANY_ADMIN", "SUPER_ADMIN");
@@ -106,6 +107,11 @@ export async function POST(request: Request) {
       ? body.password
       : generateTempPassword();
   const passwordHash = await hashPassword(tempPassword);
+  const admin = await prisma.user.findUnique({
+    where: { id: auth.user.id },
+    select: { language: true },
+  });
+  const language = admin?.language || "en";
 
   const result = await prisma.$transaction(async (tx) => {
     const user = await tx.user.create({
@@ -116,6 +122,7 @@ export async function POST(request: Request) {
         status: "ACTIVE",
         name: fullName,
         phone,
+        language,
         profile: { create: { kycStatus: "APPROVED" } },
       },
     });
@@ -157,6 +164,14 @@ export async function POST(request: Request) {
     href: "/traccar-setup",
   });
 
+  const mail = await sendDriverInviteEmail({
+    to: email,
+    name: fullName,
+    companyName: company.companyName,
+    password: tempPassword,
+    language,
+  });
+
   const { ingestToken: _secret, ...driverPublic } = result.driver;
   return NextResponse.json(
     {
@@ -166,6 +181,7 @@ export async function POST(request: Request) {
         hasIngestToken: true,
       },
       temporaryPassword: tempPassword,
+      mailSent: mail.ok,
       gps: buildTraccarSetupBundle(result.ingestToken),
     },
     { status: 201 },

@@ -6,10 +6,15 @@ import {
   notifyUser,
   notifyUsers,
 } from "@/lib/notify";
+import {
+  assignedVehicleIsRefrigerated,
+  carrierHasRefrigeratedVehicle,
+} from "@/lib/refrigerated";
 
 /**
  * Super admin awards one bid. No escrow — settlement is offline / AR-AP by admin.
- * Other pending bids are auto-rejected. Shipper + winner (+ assigned driver) notified.
+ * Other pending bids are auto-rejected. Winner gets accepted; losers get rejected.
+ * In-app + push only. No email.
  */
 export async function POST(
   request: Request,
@@ -38,6 +43,45 @@ export async function POST(
     );
   }
 
+  if (load.refrigerated) {
+    const pending = await prisma.loadApplication.findUnique({
+      where: { id: applicationId },
+      select: {
+        applicantUserId: true,
+        applicantType: true,
+        vehicleId: true,
+        companyId: true,
+        status: true,
+        loadId: true,
+      },
+    });
+    if (!pending || pending.loadId !== loadId || pending.status !== "PENDING") {
+      return NextResponse.json({ error: "Invalid application." }, { status: 400 });
+    }
+    const applicant = await prisma.user.findUnique({
+      where: { id: pending.applicantUserId },
+      select: { id: true, role: true },
+    });
+    const canHandle = applicant
+      ? await carrierHasRefrigeratedVehicle(applicant)
+      : false;
+    if (!canHandle) {
+      return NextResponse.json(
+        { error: "This refrigerated load needs a refrigerated vehicle." },
+        { status: 400 },
+      );
+    }
+    if (pending.vehicleId) {
+      const vehicleOk = await assignedVehicleIsRefrigerated(pending);
+      if (!vehicleOk) {
+        return NextResponse.json(
+          { error: "Assign a refrigerated truck for this load." },
+          { status: 400 },
+        );
+      }
+    }
+  }
+
   const result = await prisma
     .$transaction(async (tx) => {
       const app = await tx.loadApplication.findUnique({
@@ -47,28 +91,30 @@ export async function POST(
         throw new Error("INVALID_APPLICATION");
       }
 
-      await tx.loadApplication.update({
-        where: { id: applicationId },
-        data: { status: "ACCEPTED" },
-      });
-
-      await tx.loadApplication.updateMany({
+      const others = await tx.loadApplication.findMany({
         where: {
           loadId,
           id: { not: applicationId },
           status: "PENDING",
         },
-        data: { status: "REJECTED" },
+        select: { id: true, applicantUserId: true, driverId: true },
       });
+
+      await tx.loadApplication.update({
+        where: { id: applicationId },
+        data: { status: "ACCEPTED" },
+      });
+
+      if (others.length) {
+        await tx.loadApplication.updateMany({
+          where: { id: { in: others.map((other) => other.id) } },
+          data: { status: "REJECTED" },
+        });
+      }
 
       await tx.load.update({
         where: { id: loadId },
         data: { status: "ASSIGNED", assignedAt: new Date() },
-      });
-
-      const others = await tx.loadApplication.findMany({
-        where: { loadId, id: { not: applicationId }, status: "REJECTED" },
-        select: { applicantUserId: true, driverId: true },
       });
 
       await tx.auditLog.create({
@@ -82,11 +128,12 @@ export async function POST(
       });
 
       return { app, others };
-    })
+    }, { maxWait: 10_000, timeout: 30_000 })
     .catch((e) => {
       if (e instanceof Error && e.message === "INVALID_APPLICATION") return null;
       throw e;
     });
+
 
   if (!result) {
     return NextResponse.json({ error: "Invalid application." }, { status: 400 });
@@ -95,12 +142,7 @@ export async function POST(
   const { app, others } = result;
   const routeLabel = `${load.pickupCity} → ${load.deliveryCity}`;
   const priceLabel = `€${Number(app.proposedPrice).toFixed(2)}`;
-
-  const carrier = await prisma.user.findUnique({
-    where: { id: app.applicantUserId },
-    select: { name: true, email: true },
-  });
-  const carrierLabel = carrier?.name || carrier?.email || "Carrier";
+  const loadHref = `/c/loads/${loadId}`;
 
   await notifyUser({
     userId: app.applicantUserId,
@@ -109,7 +151,7 @@ export async function POST(
     body: `Your offer of ${priceLabel} on ${routeLabel} was accepted. Prepare for pickup.`,
     vars: { price: priceLabel, route: routeLabel },
     payload: { loadId, applicationId: app.id },
-    href: `/c/loads/${loadId}`,
+    href: loadHref,
   });
 
   if (app.driverId) {
@@ -121,24 +163,49 @@ export async function POST(
       bodyKey: "application_accepted_driver_body",
       vars: { route: routeLabel },
       payload: { loadId, applicationId: app.id },
-      href: `/c/loads/${loadId}`,
+      href: loadHref,
     });
   }
 
-  const loserIds = [
-    ...new Set(
-      others
-        .map((o) => o.applicantUserId)
-        .filter((id) => id !== app.applicantUserId),
-    ),
-  ];
-  if (loserIds.length) {
-    await notifyUsers(loserIds, {
+  const skipLoserIds = new Set<string>([app.applicantUserId]);
+  if (app.driverId) {
+    const winnerDriver = await prisma.driver.findUnique({
+      where: { id: app.driverId },
+      select: { userId: true },
+    });
+    if (winnerDriver?.userId) skipLoserIds.add(winnerDriver.userId);
+  }
+
+  const loserUserIds = new Set<string>();
+  for (const other of others) {
+    if (!skipLoserIds.has(other.applicantUserId)) {
+      loserUserIds.add(other.applicantUserId);
+    }
+  }
+
+  const loserDriverIds = others
+    .map((other) => other.driverId)
+    .filter((id): id is string => Boolean(id));
+  if (loserDriverIds.length) {
+    const loserDrivers = await prisma.driver.findMany({
+      where: { id: { in: loserDriverIds }, status: { not: "SUSPENDED" } },
+      select: { userId: true },
+    });
+    for (const driver of loserDrivers) {
+      if (driver.userId && !skipLoserIds.has(driver.userId)) {
+        loserUserIds.add(driver.userId);
+      }
+    }
+  }
+
+  if (loserUserIds.size) {
+    await notifyUsers([...loserUserIds], {
       type: "application.rejected",
       title: "Offer not selected",
-      body: "Another carrier was chosen for this load.",
+      body: `Another carrier was chosen for ${routeLabel}.`,
+      vars: { route: routeLabel },
       payload: { loadId },
-      href: "/c",
+      href: loadHref,
     });
   }
 

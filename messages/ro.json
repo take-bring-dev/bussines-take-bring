@@ -343,7 +343,7 @@
     "application_accepted_driver_title": "Aveți o cursă nouă",
     "application_accepted_driver_body": "{route} a fost atribuită firmei dvs. Pregătiți ridicarea.",
     "application_rejected_title": "Ofertă neselectată",
-    "application_rejected_body": "Un alt transportator a fost ales pentru această încărcătură.",
+    "application_rejected_body": "Un alt transportator a fost ales pentru {route}.",
     "application_rejected_admin_title": "Ofertă neselectată",
     "application_rejected_admin_body": "Această ofertă nu a fost selectată de Take & Bring.",
     "load_awarded_title": "Un transportator a fost atribuit",
@@ -432,6 +432,20 @@
     "gpsTokenFailed": "Linkul GPS nu a putut fi creat.",
     "nothingToUpdate": "Nimic de actualizat.",
     "languageInvalid": "Alegeți engleză, germană sau română.",
-    "notApplicable": "Această acțiune nu este disponibilă."
+    "notApplicable": "Această acțiune nu este disponibilă.",
+    "kycRejectReason": "Scrieți de ce sunt respinse documentele.",
+    "insuranceDatesRequired": "Introduceți data de început și data de expirare a asigurării.",
+    "insuranceDateOrder": "Data de expirare trebuie să fie după data de început.",
+    "insuranceExpired": "Această poliță de asigurare a expirat deja.",
+    "refrigeratedConsentRequired": "Acceptați anunțul pentru transportul frigorific înainte de a trimite documentele.",
+    "kycNotRejected": "Acest cont nu este respins.",
+    "needDimensions": "Introduceți lungimea, lățimea și înălțimea în cm.",
+    "needDangerousGoods": "Descrieți mărfurile periculoase.",
+    "needRefrigeratedVehicle": "Această încărcătură frigorifică are nevoie de un vehicul frigorific.",
+    "needRefrigeratedTruck": "Atribuiți un camion frigorific pentru această încărcătură.",
+    "needRefrigeratedPickup": "Atribuiți un camion frigorific înainte de ridicare.",
+    "needTempReportApi": "Trimiteți raportul de temperatură înainte de a marca livrat.",
+    "needDeliveryTemp": "Introduceți temperatura la livrare în °C.",
+    "tempReportDuringJob": "Raportul de temperatură poate fi trimis în timpul cursei."
   }
 }

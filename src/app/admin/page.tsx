@@ -51,6 +51,7 @@ export default async function AdminHomePage() {
       prisma.load.findMany({
         orderBy: { createdAt: "desc" },
         take: 6,
+        omit: { temperatureReportBytes: true },
         include: {
           shipper: { select: { name: true, email: true } },
           _count: { select: { applications: true } },

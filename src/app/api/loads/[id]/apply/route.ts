@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRoles } from "@/lib/auth/session";
 import { notifyAdmins, notifyDriverById } from "@/lib/notify";
+import { carrierHasRefrigeratedVehicle } from "@/lib/refrigerated";
 
 /** Company admin or individual carrier places a bid (price hidden shipper target). */
 export async function POST(
@@ -41,6 +42,16 @@ export async function POST(
     );
   }
 
+  if (load.refrigerated) {
+    const canHandle = await carrierHasRefrigeratedVehicle(auth.user);
+    if (!canHandle) {
+      return NextResponse.json(
+        { error: "This refrigerated load needs a refrigerated vehicle." },
+        { status: 403 },
+      );
+    }
+  }
+
   const isCompanyAdmin = auth.user.role === "CARRIER_COMPANY_ADMIN";
   const company = isCompanyAdmin
     ? await prisma.carrierCompanyProfile.findUnique({
@@ -76,6 +87,12 @@ export async function POST(
       if (!vehicle) {
         return NextResponse.json({ error: "Invalid vehicle." }, { status: 400 });
       }
+      if (load.refrigerated && !vehicle.refrigerated) {
+        return NextResponse.json(
+          { error: "Assign a refrigerated truck for this load." },
+          { status: 400 },
+        );
+      }
     }
     if (driverId) {
       const driver = await prisma.driver.findFirst({
@@ -89,6 +106,18 @@ export async function POST(
         return NextResponse.json({ error: "Invalid driver." }, { status: 400 });
       }
       if (!vehicleId && driver.vehicleId) vehicleId = driver.vehicleId;
+    }
+    if (load.refrigerated && vehicleId) {
+      const assigned = await prisma.vehicle.findFirst({
+        where: { id: vehicleId, companyId: company.id },
+        select: { refrigerated: true },
+      });
+      if (!assigned?.refrigerated) {
+        return NextResponse.json(
+          { error: "Assign a refrigerated truck for this load." },
+          { status: 400 },
+        );
+      }
     }
   } else {
     vehicleId = null;

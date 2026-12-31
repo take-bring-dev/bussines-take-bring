@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   Calendar,
@@ -79,14 +79,6 @@ function matchesFilter(l: ShipperLoadCard, filter: FilterKey) {
 
 const PAGE_SIZE = 5;
 
-function subscribeNow() {
-  return () => {};
-}
-
-function getNow() {
-  return Date.now();
-}
-
 export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
   const locale = useLocale();
   const t = useTranslations("shipper");
@@ -96,7 +88,12 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
   const tv = useTranslations("vehicleClass");
   const tTrack = useTranslations("tracking");
   const tag = localeTag(locale);
-  const now = useSyncExternalStore(subscribeNow, getNow, getNow);
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    setNow(Date.now());
+    const id = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
 
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<FilterKey>("all");
@@ -105,6 +102,7 @@ export function ShipperMyLoads({ loads }: { loads: ShipperLoadCard[] }) {
   const [view, setView] = useState<"cards" | "dense">("cards");
 
   function timeAgo(iso: string) {
+    if (now == null) return tc("dash");
     const mins = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000));
     if (mins < 60) return tt("minutesAgo", { count: mins });
     const hrs = Math.round(mins / 60);

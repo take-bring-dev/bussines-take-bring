@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { jwtVerify } from "jose";
 import { ACCESS_COOKIE, REFRESH_COOKIE } from "@/lib/auth/constants";
+import { LOCALE_COOKIE, localeCookieOptions } from "@/i18n/config";
+import { canonicalizeAuthPath } from "@/i18n/paths";
 
 const PROTECTED = ["/s", "/c", "/admin", "/activation", "/traccar-setup"];
 
@@ -28,7 +30,25 @@ async function hasValidToken(request: NextRequest) {
 }
 
 export async function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const canonical = canonicalizeAuthPath(request.nextUrl.pathname);
+  if (
+    canonical.pathname !== request.nextUrl.pathname ||
+    canonical.locale
+  ) {
+    const url = request.nextUrl.clone();
+    url.pathname = canonical.pathname;
+    const redirect = NextResponse.redirect(url);
+    if (canonical.locale) {
+      redirect.cookies.set({
+        name: LOCALE_COOKIE,
+        value: canonical.locale,
+        ...localeCookieOptions(),
+      });
+    }
+    return redirect;
+  }
+
+  const pathname = canonical.pathname;
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-pathname", pathname);
 

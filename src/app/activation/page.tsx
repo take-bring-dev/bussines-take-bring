@@ -69,6 +69,11 @@ export default async function ActivationPage() {
               <span className="text-destructive"> — {profile.kycNote}</span>
             ) : null}
           </p>
+          {rawStatus === "REJECTED" ? (
+            <p className="mt-2 rounded-md bg-error-container px-2.5 py-2 text-xs text-destructive">
+              {profile?.kycNote || t("rejected")}
+            </p>
+          ) : null}
         </div>
       </header>
 

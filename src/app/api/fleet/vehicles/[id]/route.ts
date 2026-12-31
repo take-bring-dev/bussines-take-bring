@@ -62,6 +62,7 @@ export async function PATCH(
     data.hasCurtainSide = Boolean(body.hasCurtainSide);
   }
   if (body.adrCapable != null) data.adrCapable = Boolean(body.adrCapable);
+  if (body.refrigerated != null) data.refrigerated = Boolean(body.refrigerated);
   if (body.status != null) data.status = body.status as VehicleStatus;
 
   try {

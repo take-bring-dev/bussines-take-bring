@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { FleetManager } from "@/components/fleet/fleet-manager";
+import { IndividualVehicleCard } from "@/components/fleet/individual-vehicle-card";
 import { prisma } from "@/lib/db";
 import { getTranslations } from "next-intl/server";
 import { getSessionUser } from "@/lib/auth/session";
@@ -77,23 +78,14 @@ export default async function CarrierFleetPage() {
             <h1 className="text-2xl font-bold tracking-tight">{t("vehicleTitle")}</h1>
             <p className="text-sm text-muted-foreground">{tf("vehicleProfile")}</p>
           </div>
-          <article className="rounded-xl border border-border bg-card p-4 shadow-sm">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="font-semibold">{individual.fullName}</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {individual.plateNumber} ·{" "}
-                  {vehicleLabel} · {tf("maxPayload", { kg: individual.maxPayloadKg })}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {individual.addressCity}, {individual.addressCountry}
-                </p>
-              </div>
-            </div>
-            <p className="mt-4 text-xs text-muted-foreground">
-              {tf("individualHint")}
-            </p>
-          </article>
+          <IndividualVehicleCard
+            fullName={individual.fullName}
+            plateNumber={individual.plateNumber}
+            vehicleLabel={vehicleLabel}
+            payloadLabel={tf("maxPayload", { kg: individual.maxPayloadKg })}
+            cityLine={`${individual.addressCity}, ${individual.addressCountry}`}
+            refrigerated={individual.refrigerated}
+          />
         </div>
       ) : (
         <div className="rounded-xl border border-border bg-card px-4 py-10 text-center text-sm text-muted-foreground">

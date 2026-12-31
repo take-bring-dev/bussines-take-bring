@@ -69,7 +69,7 @@ export function kycRequirementsForRole(role: UserRole): KycDocRequirement[] {
           type: "CARRIER_INSURANCE",
           label: "CMR / cargo liability insurance",
           required: true,
-          hint: "Policy schedule with limit, territory, and expiry date",
+          hint: "Policy schedule with limit, territory, start date, and expiry date",
         },
         {
           type: "IDENTITY_DOCUMENT",
@@ -114,7 +114,7 @@ export function kycRequirementsForRole(role: UserRole): KycDocRequirement[] {
           type: "CARRIER_INSURANCE",
           label: "CMR / goods-in-transit insurance",
           required: true,
-          hint: "Policy with expiry date",
+          hint: "Policy with start date and expiry date",
         },
         {
           type: "VAT_PROOF",

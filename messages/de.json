@@ -343,7 +343,7 @@
     "application_accepted_driver_title": "Sie haben einen neuen Auftrag",
     "application_accepted_driver_body": "{route} wurde Ihrer Firma zugewiesen. Bitte Abholung vorbereiten.",
     "application_rejected_title": "Angebot nicht gewählt",
-    "application_rejected_body": "Ein anderer Spediteur wurde für diese Ladung gewählt.",
+    "application_rejected_body": "Ein anderer Spediteur wurde für {route} gewählt.",
     "application_rejected_admin_title": "Angebot nicht gewählt",
     "application_rejected_admin_body": "Dieses Angebot wurde von Take & Bring nicht gewählt.",
     "load_awarded_title": "Ein Spediteur wurde zugewiesen",
@@ -432,6 +432,20 @@
     "gpsTokenFailed": "Der GPS-Link konnte nicht erstellt werden.",
     "nothingToUpdate": "Nichts zu aktualisieren.",
     "languageInvalid": "Bitte Englisch, Deutsch oder Rumänisch wählen.",
-    "notApplicable": "Diese Aktion ist nicht verfügbar."
+    "notApplicable": "Diese Aktion ist nicht verfügbar.",
+    "kycRejectReason": "Bitte schreiben, warum die Dokumente abgelehnt werden.",
+    "insuranceDatesRequired": "Bitte Beginn und Ablauf der Versicherung eingeben.",
+    "insuranceDateOrder": "Das Ablaufdatum muss nach dem Beginn liegen.",
+    "insuranceExpired": "Diese Versicherung ist bereits abgelaufen.",
+    "refrigeratedConsentRequired": "Bitte den Hinweis zu Kühltransporten bestätigen, bevor Sie Dokumente senden.",
+    "kycNotRejected": "Dieses Konto ist nicht abgelehnt.",
+    "needDimensions": "Bitte Länge, Breite und Höhe in cm eingeben.",
+    "needDangerousGoods": "Bitte das Gefahrgut beschreiben.",
+    "needRefrigeratedVehicle": "Diese Kühlladung braucht ein Kühlfahrzeug.",
+    "needRefrigeratedTruck": "Bitte ein Kühlfahrzeug für diese Ladung zuweisen.",
+    "needRefrigeratedPickup": "Bitte vor der Abholung ein Kühlfahrzeug zuweisen.",
+    "needTempReportApi": "Bitte den Temperaturbericht senden, bevor die Ladung als zugestellt markiert wird.",
+    "needDeliveryTemp": "Bitte die Temperatur bei Zustellung in °C eingeben.",
+    "tempReportDuringJob": "Der Temperaturbericht kann während der Fahrt gesendet werden."
   }
 }

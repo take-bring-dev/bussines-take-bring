@@ -28,6 +28,7 @@ export function ApplyButton({
   label,
   variant = "stitch",
   bidderKind = "carrier",
+  refrigerated = false,
 }: {
   loadId: string;
   defaultPrice?: number | null;
@@ -37,6 +38,7 @@ export function ApplyButton({
   label?: string;
   variant?: "default" | "stitch" | "secondary";
   bidderKind?: "carrier" | "driver";
+  refrigerated?: boolean;
 }) {
   const router = useRouter();
   const { push } = useToast();
@@ -65,7 +67,11 @@ export function ApplyButton({
       if (vRes.ok) {
         const j = await vRes.json();
         setVehicles(
-          (j.vehicles || []).map(
+          (j.vehicles || [])
+            .filter((v: { refrigerated?: boolean }) =>
+              refrigerated ? Boolean(v.refrigerated) : true,
+            )
+            .map(
             (v: { id: string; label: string; plateNumber: string }) => ({
               id: v.id,
               label: `${v.label} (${v.plateNumber})`,
@@ -93,7 +99,7 @@ export function ApplyButton({
         );
       }
     })();
-  }, [open]);
+  }, [open, refrigerated]);
 
   const showFleetAssign =
     bidderKind !== "driver" && (vehicles.length > 0 || drivers.length > 0);

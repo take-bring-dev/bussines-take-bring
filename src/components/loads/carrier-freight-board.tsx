@@ -37,6 +37,7 @@ export type CarrierBoardLoad = {
   weightKg: number;
   palletCount: number | null;
   hazardous: boolean;
+  refrigerated?: boolean;
   requiredVehicleClass: string;
   createdAt: string;
   offerCount: number;
@@ -257,6 +258,11 @@ export function CarrierFreightBoard({
                     <span className="rounded bg-surface-high px-2 py-0.5 text-[11px] font-semibold">
                       {vehicleLabel(load.requiredVehicleClass)}
                     </span>
+                    {load.refrigerated ? (
+                      <span className="rounded bg-surface-high px-2 py-0.5 text-[11px] font-semibold">
+                        {t("refrigeratedCargo")}
+                      </span>
+                    ) : null}
                     <span className="inline-flex items-center gap-1 rounded bg-surface-high px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
                       <Lock className="size-3.5" />
                       {t("shipperPrivate")}
@@ -414,6 +420,7 @@ export function CarrierFreightBoard({
                       routeLabel={route}
                       loadRef={ref}
                       bidderKind={bidderKind}
+                      refrigerated={Boolean(load.refrigerated)}
                     />
                   )}
                   <Link

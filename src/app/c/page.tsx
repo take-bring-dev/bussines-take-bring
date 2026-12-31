@@ -7,6 +7,7 @@ import {
 } from "@/components/loads/carrier-freight-board";
 import { getSessionUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
+import { carrierHasRefrigeratedVehicle } from "@/lib/refrigerated";
 
 const CARRIER_ROLES = [
   "CARRIER_INDIVIDUAL",
@@ -28,11 +29,16 @@ export default async function CarrierHomePage() {
 
   const t = await getTranslations("carrier");
   const myAppWhere = { applicantUserId: user.id };
+  const canSeeRefrigerated = await carrierHasRefrigeratedVehicle(user);
+  const boardWhere = {
+    status: { in: ["PUBLISHED", "RECEIVING_OFFERS"] as Array<"PUBLISHED" | "RECEIVING_OFFERS"> },
+    ...(canSeeRefrigerated ? {} : { refrigerated: false }),
+  };
 
   const [openLoads, myActiveBids, wonApps, boardLoads, myApps] =
     await Promise.all([
       prisma.load.count({
-        where: { status: { in: ["PUBLISHED", "RECEIVING_OFFERS"] } },
+        where: boardWhere,
       }),
       prisma.loadApplication.count({
         where: { ...myAppWhere, status: "PENDING" },
@@ -41,7 +47,7 @@ export default async function CarrierHomePage() {
         where: { ...myAppWhere, status: "ACCEPTED" },
       }),
       prisma.load.findMany({
-        where: { status: { in: ["PUBLISHED", "RECEIVING_OFFERS"] } },
+        where: boardWhere,
         orderBy: { publishedAt: "desc" },
         take: 50,
         select: {
@@ -62,6 +68,7 @@ export default async function CarrierHomePage() {
           weightKg: true,
           palletCount: true,
           hazardous: true,
+          refrigerated: true,
           requiredVehicleClass: true,
           publishedAt: true,
           createdAt: true,
@@ -94,6 +101,7 @@ export default async function CarrierHomePage() {
     weightKg: load.weightKg,
     palletCount: load.palletCount,
     hazardous: load.hazardous,
+    refrigerated: load.refrigerated,
     requiredVehicleClass: load.requiredVehicleClass,
     createdAt: load.createdAt.toISOString(),
     offerCount: load._count.applications,

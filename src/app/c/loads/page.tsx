@@ -65,6 +65,9 @@ export default async function CarrierLoadsPage() {
           weightKg: true,
           cargoDescription: true,
           requiredVehicleClass: true,
+          refrigerated: true,
+          temperatureReportRequired: true,
+          temperatureReportAt: true,
         },
       },
     },
@@ -95,6 +98,11 @@ export default async function CarrierLoadsPage() {
       weightKg: a.load.weightKg,
       cargoDescription: a.load.cargoDescription,
       requiredVehicleClass: a.load.requiredVehicleClass,
+      refrigerated: a.load.refrigerated,
+      temperatureReportRequired: a.load.temperatureReportRequired,
+      temperatureReportAt: a.load.temperatureReportAt
+        ? a.load.temperatureReportAt.toISOString()
+        : null,
     },
   }));
 

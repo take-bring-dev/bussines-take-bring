@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireRoles } from "@/lib/auth/session";
 import { notifyUser, notifyUsers } from "@/lib/notify";
+import { refrigeratedCarrierUserIds } from "@/lib/refrigerated";
 
 /** Super admin publishes a pending load onto the carrier board. */
 export async function POST(
@@ -48,10 +49,14 @@ export async function POST(
   const routeLabel = `${load.pickupCity} → ${load.deliveryCity} · ${load.weightKg} kg`;
 
   // Board audience: company admins + individuals only (not company drivers)
+  const refrigeratedIds = load.refrigerated
+    ? await refrigeratedCarrierUserIds()
+    : null;
   const carriers = await prisma.user.findMany({
     where: {
       status: "ACTIVE",
       role: { in: ["CARRIER_INDIVIDUAL", "CARRIER_COMPANY_ADMIN"] },
+      ...(refrigeratedIds ? { id: { in: refrigeratedIds } } : {}),
     },
     select: { id: true },
   });

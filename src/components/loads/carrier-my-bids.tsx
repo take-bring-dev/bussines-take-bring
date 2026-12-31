@@ -41,6 +41,9 @@ export type CarrierBidRow = {
     weightKg: number;
     cargoDescription: string;
     requiredVehicleClass: string;
+    refrigerated?: boolean;
+    temperatureReportRequired?: boolean;
+    temperatureReportAt?: string | null;
   };
 };
 
@@ -288,6 +291,11 @@ export function CarrierMyBids({
                       loadId={bid.load.id}
                       loadStatus={bid.load.status}
                       bidAccepted
+                      refrigerated={Boolean(bid.load.refrigerated)}
+                      temperatureReportRequired={Boolean(
+                        bid.load.temperatureReportRequired,
+                      )}
+                      temperatureReportAt={bid.load.temperatureReportAt}
                       className="w-full sm:w-48"
                     />
                   ) : pending ? (

@@ -21,6 +21,7 @@ export default async function ShipperLoadsPage() {
     where: { shipperId: user.id },
     orderBy: { createdAt: "desc" },
     take: 100,
+    omit: { temperatureReportBytes: true },
     include: {
       applications: {
         where: { status: "ACCEPTED" },

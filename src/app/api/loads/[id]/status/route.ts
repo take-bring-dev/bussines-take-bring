@@ -3,6 +3,7 @@ import { captureEscrow } from "@/lib/escrow";
 import { prisma } from "@/lib/db";
 import { requireRoles } from "@/lib/auth/session";
 import { notifyAdmins, notifyUser } from "@/lib/notify";
+import { assignedVehicleIsRefrigerated } from "@/lib/refrigerated";
 import type { LoadStatus } from "@prisma/client";
 
 const CARRIER_ROLES = [
@@ -22,6 +23,13 @@ const TRANSITIONS: Record<string, { from: LoadStatus[]; action: string }> = {
     action: "load.mark_delivered",
   },
 };
+
+function parseTemp(raw: unknown) {
+  if (raw == null || raw === "") return null;
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < -80 || value > 80) return null;
+  return Math.round(value * 10) / 10;
+}
 
 export async function POST(
   request: Request,
@@ -101,10 +109,52 @@ export async function POST(
     );
   }
 
+  const awarded = load.applications[0] ?? null;
+  if (load.refrigerated && nextStatus === "IN_TRANSIT" && awarded) {
+    const vehicleOk = await assignedVehicleIsRefrigerated(awarded);
+    if (!vehicleOk) {
+      return NextResponse.json(
+        { error: "Assign a refrigerated truck before pickup." },
+        { status: 400 },
+      );
+    }
+  }
+
+  const incomingTemp = parseTemp(body.deliveryTempC);
+  const incomingLogs =
+    typeof body.temperatureLogs === "string"
+      ? body.temperatureLogs.trim().slice(0, 4000) || null
+      : null;
+  const reportTemp = incomingTemp ?? load.deliveryTempC;
+  const reportLogs = incomingLogs ?? load.temperatureLogs;
+  const hasReport =
+    load.temperatureReportAt != null || incomingTemp != null;
+
+  if (
+    nextStatus === "DELIVERED" &&
+    load.temperatureReportRequired &&
+    (!hasReport || reportTemp == null)
+  ) {
+    return NextResponse.json(
+      { error: "Submit the temperature report before marking delivered." },
+      { status: 400 },
+    );
+  }
+
   await prisma.$transaction(async (tx) => {
     await tx.load.update({
       where: { id: loadId },
-      data: { status: nextStatus },
+      data: {
+        status: nextStatus,
+        ...(nextStatus === "DELIVERED" && incomingTemp != null
+          ? {
+              deliveryTempC: incomingTemp,
+              temperatureLogs: reportLogs,
+              temperatureReportAt: new Date(),
+              temperatureReportById: auth.user.id,
+            }
+          : {}),
+      },
     });
 
     await tx.auditLog.create({

@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
 import { ExternalLink, Shield } from "lucide-react";
 import { getTranslations } from "next-intl/server";
-import { KycActions } from "@/components/admin/kyc-actions";
+import { KycActions, KycResendMail } from "@/components/admin/kyc-actions";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { prisma } from "@/lib/db";
 import { getSessionUser } from "@/lib/auth/session";
@@ -62,6 +62,7 @@ export default async function AdminKycPage({
               fileName: true,
               mimeType: true,
               sizeBytes: true,
+              startsAt: true,
               expiresAt: true,
               status: true,
               createdAt: true,
@@ -166,6 +167,11 @@ export default async function AdminKycPage({
                     {item.kycNote ? (
                       <p className="mt-2 text-xs text-destructive">
                         {t("kycNote", { note: item.kycNote })}
+                      </p>
+                    ) : null}
+                    {item.refrigeratedConsentAt ? (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {t("refrigeratedAccepted")}
                       </p>
                     ) : null}
                   </div>
@@ -298,6 +304,13 @@ export default async function AdminKycPage({
                               {translatedLabel(tk, d.type, formatStatus(d.type))} · {d.fileName}
                               <ExternalLink className="size-3" />
                             </a>
+                            {d.startsAt ? (
+                              <span className="ml-2 text-[11px] text-muted-foreground">
+                                {t("starts", {
+                                  date: d.startsAt.toISOString().slice(0, 10),
+                                })}
+                              </span>
+                            ) : null}
                             {d.expiresAt ? (
                               <span className="ml-2 text-[11px] text-muted-foreground">
                                 {t("expires", {
@@ -316,6 +329,9 @@ export default async function AdminKycPage({
 
                 {["SUBMITTED", "UNDER_REVIEW"].includes(item.kycStatus) ? (
                   <KycActions userId={u.id} name={name} />
+                ) : null}
+                {item.kycStatus === "REJECTED" ? (
+                  <KycResendMail userId={u.id} name={name} />
                 ) : null}
               </div>
             </article>
